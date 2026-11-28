@@ -103,13 +103,15 @@ const roll=ti=>{const r=Math.random(),k=r<.4?'w':r<.75?'a':'m';return mk(k,ri(0,
 const stock=L=>[...'wwaamm'].map(k=>mk(k,ri(0,TP[k].length-1),tr(L.ti),Math.random()<.2?1:0));
 const sc_=it=>it.k==='w'?(1+it.t*.45)*(1+it.oc*.07):(1+it.t*.9)*(1+it.oc*.06);
 const WSP=['wrench','disc','buzzsaw','coil','rail','spread','hammer'],wsp=it=>'wpn_'+WSP[it.n]+'_'+it.t;
+// sprites de armaduras y modulos (mismo orden que TA / TM). Boiler Plate va pintada por tier; el resto es un solo sprite
+const ASP=['arm_boiler','arm_hazmat','arm_exo','arm_rubber'],MSP=['mod_tube','mod_diode','mod_resistor'],isp=it=>it.k==='w'?wsp(it):it.k==='a'?(it.n===0?ASP[0]+'_'+it.t:ASP[it.n]):MSP[it.n];
 const nm=it=>`${MAT[it.t]} ${TP[it.k][it.n][0]}${it.oc?' +'+it.oc:''}`;
 const price=it=>Math.round(PB[it.k]*(1+it.t*1.2)*(1+it.oc*.3)),ocCost=it=>Math.round(26*(1+it.oc)*(1+it.t*.6));
 function ser(it){if(!it)return null;const T=TP[it.k][it.n],s=sc_(it),r=Math.round;let ln,nx;
  if(it.k==='w'){ln=`DMG ${r(16*T[2]*s)} | CRIT +${r(T[4]+it.oc*.8)}% | ${T[5]}`;nx='+7% DMG / +0.8% CRIT'}
  else if(it.k==='a'){ln=`DEF ${r(T[1]*s)} | HP +${r(T[2]*s)} | SPD ${T[3]>=0?'+':''}${T[3]}`;nx='+6% DEF / HP'}
  else{ln=`DMG +${r(T[1]*s)}% | CRIT +${r(T[2]*s)}% | EU/s +${r(T[3]*s)}${T[4]?' | DEF +'+r(T[4]*s):''}`;nx='+6% to all stats'}
- return{i:it.i,k:it.k,t:it.t,oc:it.oc,nm:nm(it),ln,nx,sp:it.k==='w'?wsp(it):null,ic:it.k==='w'?T[6]:it.k==='a'?'🦺':'🔌',pr:price(it),sv:Math.floor(price(it)*.5),oc$:ocCost(it)}}
+ return{i:it.i,k:it.k,t:it.t,oc:it.oc,nm:nm(it),ln,nx,sp:isp(it),ic:it.k==='w'?T[6]:it.k==='a'?'🦺':'🔌',pr:price(it),sv:Math.floor(price(it)*.5),oc$:ocCost(it)}}
 const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*(CL[p.cls].dg||.06))*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1);
 function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*3,hp:N.vit*18,sp:1,eu:0,dm:1+N.ovc*.06,cr:(CL[p.cls].crit||0)*100+N.vlt*2.5,meu:100+N.vlt*10,cdr:N.vlt*.035,mv:N.plt*6,rg:N.vit*.45};
  if(a){const T=TA[a.n],s=sc_(a);S.df+=T[1]*s;S.hp+=T[2]*s;S.sp+=T[3]/100}
@@ -529,7 +531,7 @@ function tick(L){
    as:L.en.filter(e=>e.as&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),e.as.st,+(e.as.st===1?1-e.as.t/e.as.T:0).toFixed(2),e.as.i%3,e.as.q|0,e.r]),
    fu:L.en.filter(e=>e.fu&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),+e.fu.a.toFixed(3),e.fu.st===2?0:e.fu.n,Math.round(e.fu.R),e.fu.st,Math.round(e.fu.zr),e.fu.zc]),
    k:L.qk.map(q=>[Math.round(q.x),Math.round(q.y),Math.round(q.r),+q.g.toFixed(2)]),
-   u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k,d.it.k==='w'?wsp(d.it):0]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life),k.f|0]),ss:(L.ss||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life)])});
+   u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k,isp(d.it)]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life),k.f|0]),ss:(L.ss||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life)])});
   L.fx=[]}
  if(ps.length&&!alive.length){L.state='over';
   bc(L,{t:'over',mode:L.mode,fl:L.mode==='waves'?L.wv.n:L.floor,ti:L.ti,tm:Math.round(L.t/30),st:ps.map(p=>({name:p.name,kills:p.kills,lvl:p.lvl,tier:p.eqw.t,dmg:Math.round(p.dd||0),tk:Math.round(p.tk||0)}))});
