@@ -133,7 +133,12 @@ $('#mm').onclick=()=>{const w=ws;ws=null;if(w)w.close();inGame=false;show('menu'
 
 
 // ---- Armas con forma propia (se dibujan apuntando a +x) ----
-function wpn(x,s,n,tc){
+const WN=['wrench','disc','buzzsaw','coil','rail','spread','hammer'],WIM={};
+function wpn(x,s,n,tc){const ts=typeof TIERS!=='undefined'&&TIERS||[],ti=ts.findIndex(T=>T[1]===tc),nm=WN[n];
+ if(nm&&ti>=0){const k='wpn_'+nm+'_'+ti,im=WIM[k]||(WIM[k]=Object.assign(new Image(),{src:'/sprites/'+k+'.png'}));
+  if(im.complete&&im.naturalWidth){const D=s*1.5;x.save();x.imageSmoothingEnabled=false;x.translate(s*1.3,0);x.rotate(n===1?performance.now()/220:Math.PI/4);x.drawImage(im,-D/2,-D/2,D,D);x.restore();return}}
+ wpnOld(x,s,n,tc)}
+function wpnOld(x,s,n,tc){
  const R=(a,b,w,h,f)=>{x.fillStyle=f;x.fillRect(s*a,s*b,s*w,s*h)},now=performance.now(),
   ST='#94a3b8',DK='#334155',LT='#e2e8f0',WD='#8b5a2b',WL='#b7793d';
  if(n===0){ // Impact Wrench: llave inglesa
@@ -383,7 +388,7 @@ draw=function(now){_dr(now);const W=cv.width,H=cv.height,v=fl.vend;
  if(shake>0){shake-=dt;cv.style.transform=`translate(${(Math.random()-.5)*10}px,${(Math.random()-.5)*10}px)`}else cv.style.transform='';
  c.save();c.translate(Math.round(W/2-cam.x*1.3),Math.round(H/2-cam.y*1.3));c.scale(1.3,1.3);c.textAlign='center';c.font='bold 10px monospace';
  c.fillStyle='#052e22';c.fillRect(v.x-18,v.y-18,36,36);c.strokeStyle='#10b981';c.lineWidth=2;c.strokeRect(v.x-18,v.y-18,36,36);c.fillStyle='#10b981';c.fillRect(v.x-9,v.y-9,18,18);c.fillStyle='#052e22';c.fillRect(v.x-5,v.y-5,10,10);c.fillStyle='#10b981';c.fillText('ME VENDOR',v.x,v.y-24);
- for(const l of lt){const wim=l[4]?bspr(l[4]):null;if(wim&&wim.complete&&wim.naturalWidth){const ga=c.globalAlpha,sm=c.imageSmoothingEnabled;c.fillStyle=TIERS[l[2]][1];c.globalAlpha=.28;c.fillRect(l[0]-17,l[1]-17,34,34);c.globalAlpha=ga;c.imageSmoothingEnabled=false;c.drawImage(wim,l[0]-16,l[1]-16,32,32);c.imageSmoothingEnabled=sm}else{c.fillStyle=TIERS[l[2]][1];c.fillRect(l[0]-7,l[1]-7,14,14);c.fillStyle='#07090d';c.fillText(l[3].toUpperCase(),l[0],l[1]+4)}}
+ for(const l of lt){const wim=l[4]?bspr(l[4]):null;if(wim&&wim.complete&&wim.naturalWidth){c.save();c.imageSmoothingEnabled=false;c.shadowColor=TIERS[l[2]][1];c.shadowBlur=10;c.drawImage(wim,l[0]-16,l[1]-16,32,32);c.restore()}else{c.fillStyle=TIERS[l[2]][1];c.fillRect(l[0]-7,l[1]-7,14,14);c.fillStyle='#07090d';c.fillText(l[3].toUpperCase(),l[0],l[1]+4)}}
  for(const s of snap.ss||[]){if(s[2]<6&&Math.floor(now/150)%2)continue;const pu=1+.1*Math.sin(now/180);c.fillStyle='rgba(56,189,248,.25)';c.beginPath();c.arc(s[0],s[1],15*pu,0,7);c.fill();c.fillStyle='#0c4a6e';c.fillRect(s[0]-9,s[1]-9,18,18);c.strokeStyle='#38bdf8';c.lineWidth=1.5;c.strokeRect(s[0]-9,s[1]-9,18,18);c.fillStyle='#e0f2fe';c.fillText('+1',s[0],s[1]+4)}
  for(const u of tu){c.fillStyle='#0ea5e9';c.fillRect(u[0]-9,u[1]-9,18,18);c.fillStyle='#e0f2fe';c.fillRect(u[0]-3,u[1]-3,6,6)}
  for(const e of snap.e){const o=sm.get('e'+e[0]);if(!o)continue;const ty=e[1],r=e[9]||(ty==='b'?30:ty==='s'?12:13),up=e[8]?9:0;
