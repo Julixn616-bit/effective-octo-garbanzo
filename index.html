@@ -44,17 +44,109 @@ input,select{background:#0a0e15;border:1px solid var(--ln);color:var(--tx);paddi
 .sp-k{display:flex;align-items:center;justify-content:center;height:42px;border:1px solid var(--kc);color:var(--kc);font-weight:bold;font-size:15px;background:#0d131d}
 .sp-ab b{color:var(--tx)}.sp-m{float:right;font-size:10px;color:var(--mu)}
 .sp-ab p{margin:3px 0 0;color:#9fb0c7;font-size:11px;line-height:1.5}
+
+/* ---- menu principal ---- */
+#menu{background:radial-gradient(ellipse 70% 45% at 50% -8%,rgba(245,158,11,.10),transparent 65%),var(--bg)}
+#menu .mn{margin:5vh auto}
+.hero{margin-bottom:22px;padding-bottom:20px;border-bottom:1px solid var(--ln)}
+.hero h1{font-size:clamp(30px,6vw,56px);letter-spacing:.1em;line-height:1.05;color:#fff;text-shadow:0 0 26px rgba(245,158,11,.28)}
+.hero p{margin-top:8px;font-size:14px;letter-spacing:.04em;color:var(--or)}
+.hero p.mu{margin-top:4px;font-size:12px;letter-spacing:0;color:var(--mu)}
+.tiers{display:flex;gap:4px;flex-wrap:wrap;margin-top:14px}
+.tiers span{font-size:10px;padding:1px 6px;border:1px solid;opacity:.85}
+#menu .pn{box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#menu .hint{font-size:12px;color:var(--mu);line-height:1.5;margin:-2px 0 10px}
+#menu input{transition:border-color .15s,box-shadow .15s}
+#menu input:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3px rgba(245,158,11,.14)}
+#menu .b{transition:border-color .15s,background .15s,box-shadow .15s}
+#menu .b.p:hover:not(:disabled){background:#4a300a;box-shadow:0 0 16px rgba(245,158,11,.25)}
+#menu .b:focus-visible,#menu input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+#jc{text-transform:uppercase;letter-spacing:.22em;font-size:15px}#jc::placeholder{text-transform:none;letter-spacing:0;font-size:13px}
+.live{display:inline-flex;align-items:center;gap:8px}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
+#lw{min-height:280px}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;background:#0a0e15;border:1px solid var(--ln);border-left:3px solid #4ade80}
+.lrow:hover{background:#0d131d;border-color:#2a3750;border-left-color:#4ade80}
+.lrow.off{border-left-color:#475569}.lrow.off .lname b{color:#a7b1c0}
+.lname{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.lname b{font-size:14px}.lname .bd{margin:0}
+.lmeta{display:flex;align-items:center;gap:12px;margin-top:7px;font-size:11px;color:var(--mu);flex-wrap:wrap}
+.lmode{color:var(--cy);border:1px solid #1e3a52;padding:0 6px}
+.lst.go{color:#4ade80}
+.pips{display:inline-flex;gap:3px}.pips i{width:9px;height:9px;border:1px solid #2a3750;background:#06080b}
+.pips i.on{background:var(--cy);border-color:var(--cy)}
+.lempty{text-align:center;padding:48px 12px;border:1px dashed var(--ln);color:var(--mu);line-height:1.6}
+.lempty b{display:block;color:var(--tx);font-size:14px;margin-bottom:4px}
+.mfoot{margin-top:16px;display:flex;gap:18px;flex-wrap:wrap;color:var(--mu);font-size:11px}
+.mfoot kbd{font:inherit;color:var(--tx);border:1px solid #2a3750;border-bottom-width:2px;padding:1px 6px;margin-right:6px;background:#0f1520}
+
+/* ---- pulido general (todas las pantallas) ---- */
+::selection{background:rgba(245,158,11,.35)}
+*{scrollbar-width:thin;scrollbar-color:#2a3750 transparent}
+.pn{background:linear-gradient(180deg,#121a28,#0e1420);box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.hud.pn{background:rgba(11,16,25,.9)}
+h2{letter-spacing:.16em}
+.b{transition:border-color .15s,background .15s,box-shadow .15s}
+.b:hover:not(:disabled){background:#1b2638}
+.b.p:hover:not(:disabled){background:#4a300a;box-shadow:0 0 16px rgba(245,158,11,.22)}
+.b:active:not(:disabled){transform:translateY(1px)}
+.b:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+input,select{transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3px rgba(245,158,11,.14)}
+/* lobby */
+.slot{transition:border-color .15s,background .15s}
+.slot b{font-size:14px}
+.slot.rd{background:linear-gradient(180deg,rgba(74,222,128,.09),var(--pn))}
+.card{transition:border-color .15s,background .15s}
+.card:hover{border-color:#2a3750;background:#0d131d}
+.card.sel{box-shadow:inset 3px 0 0 var(--or)}
+.row{transition:background .15s}.row:hover{background:#0d131d}
+#go{font-size:15px;letter-spacing:.14em}
+#lcode{cursor:pointer}
+/* partida */
+.ts{box-shadow:0 6px 18px rgba(0,0,0,.4);border-left:3px solid var(--cy);animation:tin .18s ease-out}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}}
+#pr{box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.sl{background:#0b1019;transition:border-color .15s}
+.modal{background:rgba(5,7,10,.84)}
+@media(max-width:560px){.hero p{font-size:12px}#menu .mn{margin:3vh auto}}
+@media(prefers-reduced-motion:reduce){.ts{animation:none}}
+
+/* ---- HUD de partida ---- */
+.bt{position:relative;height:8px;background:#05070b;border:1px solid #243148}
+.bt::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(0,0,0,.5) calc(10% - 1px) 10%)}
+.bt i{position:relative}
+.bt i::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.32),transparent 60%)}
+#hl{padding:10px 12px}
+#hl .r2{font-size:12px;margin-bottom:3px}
+#hl .r2:first-child{font-weight:bold}
+#tt{padding:7px 18px;letter-spacing:.06em;display:flex;gap:10px;align-items:center}
+#tt .bd{margin-left:0}
+#bar{gap:6px;padding:7px;border-left-color:var(--cy)}
+.sl{width:66px;height:62px;padding-top:7px;font-size:10px;letter-spacing:.04em;border-color:#243148;color:#b6c2d4;overflow:hidden}
+.sl b{display:block;width:fit-content;min-width:26px;padding:2px 6px;margin:0 auto 7px;font-size:11px;color:#fff;background:#18212f;border:1px solid #33425c;border-bottom-width:3px}
+.sl.q{border-color:var(--cy)}.sl.q b{border-color:var(--cy);color:var(--cy)}
+.sl.r{border-color:var(--or)}.sl.r b{border-color:var(--or);color:var(--or)}
+.sl .cd{background:rgba(5,7,10,.82);font-size:18px;font-weight:bold;color:#fff}
+#hl.low{border-color:#ef4444;animation:lowhp 1.1s ease-in-out infinite}
+@keyframes lowhp{50%{box-shadow:0 0 0 1px #ef4444,0 0 18px rgba(239,68,68,.45)}}
+@media(prefers-reduced-motion:reduce){#hl.low{animation:none;box-shadow:0 0 0 1px #ef4444}}
+#xp .card:hover{border-color:#3b4b66}
+#xp .card .r2{margin-top:6px}
 </style></head><body>
 <div id="menu" class="scr on"><div class="mn">
- <div class="top"><div><h1>AMPERE ASCENT: VOLTAGE CLIMB</h1></div><span class="mu">1-4 player co-op | ULV to MAX</span></div>
+ <div class="hero">
+  <div><h1>AMPERE ASCENT</h1><p>Voltage Climb</p><p class="mu">Co-op for 1 to 4 players. Climb from ULV to MAX.</p><div class="tiers" id="tiers" aria-hidden="true"></div></div>
+ </div>
  <div class="two">
   <div>
-   <div class="pn" style="margin-bottom:12px"><h2>PILOT CALLSIGN</h2><input id="nm" maxlength="14"></div>
-   <div class="pn" style="margin-bottom:12px"><h2>HOST NEW EXPEDITION</h2><input id="ln" value="Ampere Expedition" maxlength="24"><button class="b p" id="mk" style="width:100%">CREATE LOBBY</button></div>
-   <div class="pn"><h2>JOIN BY CODE</h2><div style="display:flex;gap:8px"><input id="jc" maxlength="6" placeholder="6-char lobby code" style="margin:0"><button class="b p" id="jn">JOIN</button></div></div>
+   <div class="pn" style="margin-bottom:12px"><h2>PILOT CALLSIGN</h2><p class="hint">Your squad sees this name in the lobby and in chat.</p><input id="nm" maxlength="14"></div>
+   <div class="pn" style="margin-bottom:12px"><h2>HOST NEW EXPEDITION</h2><p class="hint">Create a lobby, then send the code or invite link to your squad.</p><input id="ln" value="Ampere Expedition" maxlength="24"><button class="b p" id="mk" style="width:100%">CREATE LOBBY</button></div>
+   <div class="pn"><h2>JOIN BY CODE</h2><div style="display:flex;gap:8px"><input id="jc" maxlength="6" placeholder="Enter the 6-character code" style="margin:0" autocomplete="off" spellcheck="false"><button class="b p" id="jn">JOIN</button></div></div>
   </div>
-  <div class="pn"><h2>LIVE LOBBIES <span id="lc">0</span></h2><div id="ll"></div></div>
- </div></div></div>
+  <div class="pn" id="lw"><h2><span class="live">LIVE LOBBIES</span><span class="bd o" id="lc" style="margin:0">0</span></h2><div id="ll"></div></div>
+ </div>
+ <div class="mfoot"><span><kbd>Enter</kbd>chat</span><span><kbd>K</kbd>controls</span><span><kbd>Esc</kbd>leave the match</span></div>
+</div></div>
 
 <div id="lobby" class="scr">
  <div class="top"><div><button class="b" id="mm" style="margin-right:12px">&#8592; BACK</button><h1 id="lt" style="display:inline-block"></h1><span class="bd o" id="lcode"></span><span class="bd" id="lsq"></span></div>
@@ -100,7 +192,8 @@ $('#mk').onclick=async()=>{const r=await(await fetch('/api/create?name='+encodeU
 $('#jn').onclick=()=>join($('#jc').value.trim().toUpperCase());
 $('#ll').onclick=e=>{const b=e.target.closest('[data-j]');if(b)join(b.dataset.j)};
 async function poll(){if(!$('#menu').classList.contains('on'))return;try{const L=await(await fetch('/api/lobbies')).json();$('#lc').textContent=L.length;
- $('#ll').innerHTML=L.length?L.map(l=>{const ok=l.state==='lobby'&&l.n<4;return`<div class="row"><div><b>${esc(l.name)}</b><span class="bd o">${l.id}</span><br><span class="mu">${l.state==='lobby'?'Recruiting':(l.mode==='waves'?'Wave ':'Floor ')+l.floor} | ${l.mode==='waves'?'Infinite Waves':'Tower'} | Squad ${l.n}/4</span></div><button class="b ${ok?'p':''}" data-j="${l.id}" ${ok?'':'disabled'}>${ok?'JOIN':'IN PROGRESS'}</button></div>`}).join(''):'<div class="mu">No open squads yet. Host one on the left.</div>'}catch(e){}}
+ $('#ll').innerHTML=L.length?L.map(l=>{const open=l.state==='lobby',ok=open&&l.n<4,md=l.mode==='waves'?'Infinite waves':'Tower ascent',stt=open?(l.n<4?'Recruiting':'Squad full'):(l.mode==='waves'?'Wave ':'Floor ')+l.floor;
+  return`<div class="lrow${ok?'':' off'}"><div><div class="lname"><b>${esc(l.name)}</b><span class="bd o">${l.id}</span></div><div class="lmeta"><span class="lmode">${md}</span><span class="lst${ok?' go':''}">${stt}</span><span class="pips">${'<i class="on"></i>'.repeat(l.n)+'<i></i>'.repeat(Math.max(0,4-l.n))}</span><span>${l.n}/4</span></div></div><button class="b ${ok?'p':''}" data-j="${l.id}" ${ok?'':'disabled'}>${ok?'JOIN':open?'FULL':'IN PROGRESS'}</button></div>`}).join(''):'<div class="lempty"><b>No open lobbies</b>Create one on the left and share the code with your squad.</div>'}catch(e){}}
 setInterval(poll,3000);poll();
 // ---- Reconexion: la sesion (lobby + id + token) se guarda en sessionStorage; si se cae el socket se reintenta solo ----
 let sess=null,curLobby='',rcAt=0,rcN=0,rcTimer=0,rcQuiet=0;
@@ -677,6 +770,28 @@ function drawNE(c,ty,x,y,r,a,cs,flash,al){
  setInterval(()=>{const menu=$('#menu').classList.contains('on'),rc=!$('#rcv').classList.contains('hide');
   box.classList.toggle('hide',menu);box.classList.toggle('lb',$('#lobby').classList.contains('on'));
   if(open&&(menu||rc))setOpen(0)},250);
+})();
+</script>
+<script>
+// ===== menu: escalera de voltaje + atajos =====
+(function(){
+ const T=[['ULV','#d97706'],['LV','#94a3b8'],['MV','#38bdf8'],['HV','#22c55e'],['EV','#f97316'],['IV','#a855f7'],['LuV','#14b8a6'],['ZPM','#84cc16'],['UV','#6366f1'],['UHV','#eab308'],['UEV','#ec4899'],['UIV','#fb923c'],['UXV','#60a5fa'],['OpV','#d946ef'],['MAX','#fbbf24']];
+ $('#tiers').innerHTML=T.map(t=>`<span style="color:${t[1]};border-color:${t[1]}">${t[0]}</span>`).join('');
+ $('#jc').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
+ $('#jc').addEventListener('keydown',e=>{if(e.key==='Enter')$('#jn').click()});
+ $('#ln').addEventListener('keydown',e=>{if(e.key==='Enter')$('#mk').click()});
+ try{if(localStorage.ln)$('#ln').value=localStorage.ln}catch(e){}
+ $('#ln').addEventListener('input',()=>{try{localStorage.ln=$('#ln').value}catch(e){}});
+ $('#lcode').title='Click to copy the invite link';$('#lcode').onclick=()=>$('#cp').click();
+})();
+</script>
+<script>
+// ===== HUD: aviso de vida baja (borde rojo del panel de vida) =====
+(function(){
+ const _osL=onSnap;onSnap=function(){_osL();const m=snap&&snap.p&&snap.p.find(p=>p[0]===me),h=$('#hl');
+  if(h)h.classList.toggle('low',!!(m&&m[11]&&m[7]&&m[6]/m[7]<.3));
+  // los paneles de abajo siguen la altura real del de vida: nunca se solapan
+  const k=$('#ks'),s=$('#sq');if(h&&k&&s){const y=h.offsetHeight+18;k.style.top=y+'px';s.style.top=(y+k.offsetHeight+6)+'px'}};
 })();
 </script>
 </body></html>
