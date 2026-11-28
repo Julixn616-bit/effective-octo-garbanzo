@@ -81,6 +81,8 @@ input,select{background:#0a0e15;border:1px solid var(--ln);color:var(--tx);paddi
  <div id="ov" class="modal hide"><div class="pn"><h2>EXPEDITION LOST</h2><div id="ob"></div></div></div>
 </div>
 
+<div id="rcv" class="modal hide" style="position:fixed;z-index:30"><div class="pn" style="text-align:center"><h2 style="justify-content:center">CONNECTION LOST</h2><p class="mu" id="rct" style="margin:10px 0 16px">Reconnecting...</p><button class="b" id="rcl">LEAVE</button></div></div>
+
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CC={vanguard:'#d97706',technomancer:'#38bdf8',marksman:'#e2e8f0',pyromancer:'#f97316'};
@@ -100,13 +102,30 @@ $('#ll').onclick=e=>{const b=e.target.closest('[data-j]');if(b)join(b.dataset.j)
 async function poll(){if(!$('#menu').classList.contains('on'))return;try{const L=await(await fetch('/api/lobbies')).json();$('#lc').textContent=L.length;
  $('#ll').innerHTML=L.length?L.map(l=>{const ok=l.state==='lobby'&&l.n<4;return`<div class="row"><div><b>${esc(l.name)}</b><span class="bd o">${l.id}</span><br><span class="mu">${l.state==='lobby'?'Recruiting':(l.mode==='waves'?'Wave ':'Floor ')+l.floor} | ${l.mode==='waves'?'Infinite Waves':'Tower'} | Squad ${l.n}/4</span></div><button class="b ${ok?'p':''}" data-j="${l.id}" ${ok?'':'disabled'}>${ok?'JOIN':'IN PROGRESS'}</button></div>`}).join(''):'<div class="mu">No open squads yet. Host one on the left.</div>'}catch(e){}}
 setInterval(poll,3000);poll();
-function join(code){if(!code)return;name=$('#nm').value.trim().slice(0,14)||name;localStorage.nm=name;
- const w=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws?lobby=${code}&name=${encodeURIComponent(name)}&cls=${cls}&skin=${skin}&body=${body}`);ws=w;
- w.onmessage=msg;w.onclose=()=>{if(ws===w){ws=null;inGame=false;show('menu');toast('Lobby unavailable, full or already started.');poll()}}}
+// ---- Reconexion: la sesion (lobby + id + token) se guarda en sessionStorage; si se cae el socket se reintenta solo ----
+let sess=null,curLobby='',rcAt=0,rcN=0,rcTimer=0,rcQuiet=0;
+try{const s=JSON.parse(sessionStorage.ampRc||'null');if(s&&s.l&&s.id&&s.tok)sess=s}catch(e){}
+function setSess(s){sess=s;try{if(s)sessionStorage.ampRc=JSON.stringify(s);else sessionStorage.removeItem('ampRc')}catch(e){}}
+function rcShow(v){$('#rcv').classList.toggle('hide',!v);if(v)$('#rct').textContent=rcN?'Reconnecting... (attempt '+rcN+')':'Reconnecting...'}
+function rcStop(){clearTimeout(rcTimer);rcAt=0;rcN=0;rcShow(false)}
+function rcLost(code){
+ if(!rcAt){rcAt=Date.now();rcN=0}
+ if(Date.now()-rcAt>75000){rcStop();setSess(null);inGame=false;show('menu');toast('Could not reconnect to the expedition.');poll();return}
+ rcShow(true);clearTimeout(rcTimer);
+ rcTimer=setTimeout(()=>{if(!sess||ws)return;rcN++;rcShow(true);join(code,sess)},rcN?2000:600)}
+function join(code,rc){if(!code)return;
+ if(!rc){name=$('#nm').value.trim().slice(0,14)||name;localStorage.nm=name;setSess(null);rcStop()}
+ curLobby=code;
+ const w=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws?lobby=${code}&name=${encodeURIComponent(name)}&cls=${cls}&skin=${skin}&body=${body}`+(rc?`&rc=${encodeURIComponent(rc.id)}&tok=${encodeURIComponent(rc.tok)}`:''));ws=w;
+ w.onmessage=msg;
+ w.onclose=()=>{if(ws!==w)return;ws=null;
+  if(rcQuiet){rcQuiet=0;setSess(null);inGame=false;show('menu');poll();return}
+  if(sess&&sess.l===code){rcLost(code);return}
+  inGame=false;show('menu');toast('Lobby unavailable, full or already started.');poll()}}
 function msg(ev){const m=JSON.parse(ev.data);
- if(m.t==='hi'){me=m.id;TIERS=m.tiers;CL=m.cls;show('lobby')}
+ if(m.t==='hi'){me=m.id;TIERS=m.tiers;CL=m.cls;setSess({l:curLobby,id:m.id,tok:m.tok});rcQuiet=0;rcStop();if(!m.rc)show('lobby')}
  else if(m.t==='lobby'){lob=m;const mp=m.players.find(p=>p.id===me);if(mp)cls=mp.cls;if(m.state==='lobby'){inGame=false;$('#ov').classList.add('hide');show('lobby');renderLobby()}}
- else if(m.t==='floor'){fl=m;mapC=buildMap(m);sm.clear();fxs.length=0;inGame=true;show('game');toast(`Floor ${m.fl}: ${TIERS[m.ti][0]} ${TIERS[m.ti][2]}`)}
+ else if(m.t==='floor'){fl=m;mapC=buildMap(m);sm.clear();fxs.length=0;inGame=true;show('game');if(!m.rc)toast(`Floor ${m.fl}: ${TIERS[m.ti][0]} ${TIERS[m.ti][2]}`)}
  else if(m.t==='s'){snap=m;snapAt=performance.now();onSnap()}
  else if(m.t==='toast')toast(m.text);
  else if(m.t==='over'){$('#ov').classList.remove('hide');const T=k=>m.st.reduce((a,s)=>a+(s[k]||0),0),mi=Math.floor((m.tm||0)/60),se=(m.tm||0)%60;$('#ob').innerHTML=`<p style="margin-bottom:8px">Reached ${m.mode==='waves'?'WAVE':'floor'} ${m.fl} (${TIERS[m.ti][0]}) | Time ${mi}:${String(se).padStart(2,'0')}</p>`+m.st.map(s=>`<div class="row">${esc(s.name)}<span>LV${s.lvl} ${TIERS[s.tier][0]} | ${s.kills} kills | ${s.dmg||0} dmg dealt | ${s.tk||0} dmg taken</span></div>`).join('')+(m.st.length>1?`<div class="row" style="margin-top:6px"><b>TEAM</b><span>${T('kills')} kills | ${T('dmg')} dmg dealt | ${T('tk')} dmg taken</span></div>`:'')+'<p class="mu">Returning to the lobby...</p>'}}
@@ -129,7 +148,7 @@ addEventListener('keydown',e=>{if(e.key!=='Escape'||!inGame||escBusy)return;$('#
 $('#xb').onclick=()=>$('#xc').classList.remove('hide');
 $('#xn').onclick=()=>$('#xc').classList.add('hide');
 $('#xy').onclick=()=>{$('#xc').classList.add('hide');$('#ov').classList.add('hide');$('#mm').onclick()};
-$('#mm').onclick=()=>{const w=ws;ws=null;if(w)w.close();inGame=false;show('menu');poll()};
+$('#mm').onclick=()=>{setSess(null);rcStop();const w=ws;ws=null;if(w)w.close();inGame=false;show('menu');poll()};$('#rcl').onclick=()=>$('#mm').onclick();
 
 
 // ---- Armas con forma propia (se dibujan apuntando a +x) ----
@@ -332,7 +351,7 @@ function draw(now){const W=cv.width,H=cv.height,P=snap.p,pul=.5+.5*Math.sin(now/
 function loop(now){requestAnimationFrame(loop);dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
  if(inGame&&fl&&snap&&$('#game').classList.contains('on'))draw(now);else if($('#lobby').classList.contains('on'))prev(now)}
 requestAnimationFrame(loop);
-const j=new URLSearchParams(location.search).get('join');if(j)setTimeout(()=>join(j.toUpperCase()),150);
+const j=new URLSearchParams(location.search).get('join');if(j)setTimeout(()=>join(j.toUpperCase()),150);else if(sess){rcQuiet=1;setTimeout(()=>join(sess.l,sess),150)}
 </script>
 <script>
 // ===== v2: skills, gear, vendor, GregTech enemies =====
@@ -485,13 +504,13 @@ const KB_DEF={up:'w',down:'s',left:'a',right:'d',q:'q',r:'r',use:'e',matrix:'c',
 const KB_GROUPS=[['MOVEMENT',[['up','Move up'],['down','Move down'],['left','Move left'],['right','Move right']]],
  ['CLASS SKILLS',[['q','Skill 1'],['r','Skill 2']]],
  ['INTERFACE',[['use','Use forge, vendor and gate'],['matrix','Neural Matrix'],['loadout','Loadout'],['map','Map'],['skip','Skip wave break'],['controls','Controls menu']]]];
-const KB_BAD=['escape','control','alt','altgraph','meta','os','contextmenu','dead','unidentified','capslock'];
+const KB_BAD=['escape','enter','control','alt','altgraph','meta','os','contextmenu','dead','unidentified','capslock'];
 const KB_DEFSET=new Set(Object.values(KB_DEF));
 let KB=Object.assign({},KB_DEF),kbOpen=0,kbWait=null;
 try{const s=JSON.parse(localStorage.kb||'{}'),n=Object.assign({},KB_DEF);for(const a in KB_DEF)if(typeof s[a]==='string'&&s[a])n[a]=s[a];if(new Set(Object.values(n)).size===Object.keys(n).length)KB=n}catch(e){}
 const KD=a=>{const k=KB[a]||KB_DEF[a],m={' ':'SPACE',arrowup:'UP',arrowdown:'DOWN',arrowleft:'LEFT',arrowright:'RIGHT'};return m[k]||k.toUpperCase()};
 const kbSave=()=>{try{localStorage.kb=JSON.stringify(KB)}catch(e){}};
-function kbRefresh(){const g=$('#kbg'),mp=$('#mpb');if(g)g.textContent='CONTROLS ['+KD('controls')+']';if(mp)mp.textContent='MAP ['+KD('map')+']';const e=$('#kh');if(e)e.textContent=`${KD('up')}${KD('left')}${KD('down')}${KD('right')} move | LMB fire | ${KD('q')} / ${KD('r')} class skills | ${KD('use')} use forge, vendor & gate | ${KD('matrix')} matrix | ${KD('loadout')} loadout | ${KD('map')} map | ${KD('skip')} skip wave break`}
+function kbRefresh(){const g=$('#kbg'),mp=$('#mpb');if(g)g.textContent='CONTROLS ['+KD('controls')+']';if(mp)mp.textContent='MAP ['+KD('map')+']';const e=$('#kh');if(e)e.textContent=`${KD('up')}${KD('left')}${KD('down')}${KD('right')} move | LMB fire | ${KD('q')} / ${KD('r')} class skills | ${KD('use')} use forge, vendor & gate | ${KD('matrix')} matrix | ${KD('loadout')} loadout | ${KD('map')} map | ${KD('skip')} skip wave break | ENTER chat`}
 function kbAssign(act,k){const old=KB[act];for(const o in KB)if(o!==act&&KB[o]===k)KB[o]=old;KB[act]=k;kbSave();kbRefresh()}
 // Las teclas reales se traducen a las originales antes de que las lean los demas controles del juego
 function kbKey(e){
@@ -614,6 +633,50 @@ function drawNE(c,ty,x,y,r,a,cs,flash,al){
      c.globalAlpha=1;c.shadowColor='#e879f9';c.shadowBlur=14;c.fillStyle=fl?'#ffffff':'#f0abfc';c.beginPath();c.arc(ox,oy,10,0,7);c.fill();c.shadowBlur=0;c.fillStyle=fl?'#f0abfc':'#a21caf';c.beginPath();c.arc(ox,oy,5,0,7);c.fill()}}
    c.globalAlpha=1}
   c.restore()}
+})();
+</script>
+<script>
+// ===== v10: chat. ENTER abre el cuadro / ENTER envia y lo cierra (podes caminar) / ENTER otra vez para seguir escribiendo =====
+(function(){
+ const st=document.createElement('style');
+ st.textContent='#chat{position:fixed;left:12px;bottom:104px;width:340px;max-width:calc(100vw - 24px);z-index:15;pointer-events:none;font-size:12px}'
+  +'#chat.lb{bottom:12px}'
+  +'#chl{display:flex;flex-direction:column-reverse;gap:2px;max-height:200px;overflow:hidden}'
+  +'#chl div{background:rgba(7,9,13,.75);border-left:2px solid var(--cy);padding:2px 7px;line-height:1.4;word-break:break-word}'
+  +'#chat:not(.open) #chl .old{display:none}'
+  +'#chi{display:none;pointer-events:auto;margin:4px 0 0;padding:6px 8px;background:rgba(7,9,13,.95);border:1px solid var(--or)}'
+  +'#chat.open #chi{display:block}'
+  +'#chh{margin-top:4px;font-size:10px;color:var(--mu);opacity:.7}#chat.open #chh{display:none}';
+ document.head.appendChild(st);
+ document.body.insertAdjacentHTML('beforeend','<div id="chat" class="hide"><div id="chl"></div><input id="chi" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Message... ENTER sends, ESC cancels"><div id="chh">[ENTER] chat</div></div>');
+ const box=$('#chat'),inp=$('#chi'),log=$('#chl');let open=0;
+ function setOpen(v){open=v?1:0;box.classList.toggle('open',!!open);
+  if(open){for(const k in keys)keys[k]=0;inp.value='';inp.focus()}else inp.blur()}
+ inp.addEventListener('blur',()=>{if(open)setOpen(0)});
+ function sendChat(x){if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:'chat',x}));else toast('Not connected.')}
+ // captura: corre antes que los demas controles; con el cuadro abierto, Enter envia y Esc cancela sin abrir el menu de salida
+ addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!=='Escape')return;
+  if(e.target===inp){
+   if(e.isComposing)return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(e.key==='Enter'){const x=inp.value.trim();setOpen(0);if(x)sendChat(x)}else setOpen(0);
+   return}
+  if(e.key!=='Enter'||e.repeat||open||kbOpen)return;
+  const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;
+  if($('#menu').classList.contains('on')||!$('#rcv').classList.contains('hide')||!$('#xc').classList.contains('hide'))return;
+  e.preventDefault();e.stopImmediatePropagation();setOpen(1)},true);
+ function addChat(m){
+  const d=document.createElement('div');
+  if(m.sys){d.style.borderLeftColor='#64748b';d.style.color='#94a3b8';d.textContent=String(m.x)}
+  else{const col=CC[m.c]||'#e6ebf2',b=document.createElement('b');b.style.color=col;b.textContent=String(m.n)+': ';d.style.borderLeftColor=col;d.appendChild(b);d.appendChild(document.createTextNode(String(m.x)))}
+  log.prepend(d);
+  while(log.children.length>40)log.lastChild.remove();
+  setTimeout(()=>d.classList.add('old'),9000)}
+ const _msgC=msg;msg=function(ev){const d=ev.data;if(typeof d==='string'&&d.startsWith('{"t":"chat"')){let m;try{m=JSON.parse(d)}catch(e){return}addChat(m);return}_msgC(ev)};
+ setInterval(()=>{const menu=$('#menu').classList.contains('on'),rc=!$('#rcv').classList.contains('hide');
+  box.classList.toggle('hide',menu);box.classList.toggle('lb',$('#lobby').classList.contains('on'));
+  if(open&&(menu||rc))setOpen(0)},250);
 })();
 </script>
 </body></html>

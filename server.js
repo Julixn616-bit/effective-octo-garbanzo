@@ -15,8 +15,8 @@ function readFrames(p,cb){
   let d=b.slice(off,off+len);if(mk){const m=b.slice(off-4,off);d=Buffer.from(d.map((x,i)=>x^m[i&3]))}
   p.buf=b.slice(off+len);
   if(op===8){p.sock.end();return}if(op===9)p.sock.write(Buffer.from([0x8a,0]));if(op===1)cb(d.toString())}}
-const send=(p,o)=>{try{p.sock.write(frame(JSON.stringify(o)))}catch(e){}};
-const bc=(L,o)=>{const f=frame(JSON.stringify(o));for(const p of L.players.values())try{p.sock.write(f)}catch(e){}};
+const send=(p,o)=>{if(!p.sock)return;try{p.sock.write(frame(JSON.stringify(o)))}catch(e){}};
+const bc=(L,o)=>{const f=frame(JSON.stringify(o));for(const p of L.players.values())if(p.sock)try{p.sock.write(f)}catch(e){}};
 
 // ---- Lobbies ----
 const info=L=>({id:L.id,name:L.name,state:L.state,mode:L.mode,floor:L.floor,n:L.players.size,host:L.host,players:[...L.players.values()].map(p=>({id:p.id,name:p.name,cls:p.cls,ready:p.ready}))});
@@ -29,21 +29,48 @@ const srv=http.createServer((q,r)=>{
  if(u.pathname.startsWith('/sprites/')){const f=path.basename(u.pathname),fp=path.join(__dirname,'sprites',f);if(/^[a-z0-9_]+\.png$/.test(f)&&fs.existsSync(fp)){r.setHeader('Content-Type','image/png');return r.end(fs.readFileSync(fp))}r.statusCode=404;return r.end()}
  r.setHeader('Content-Type','text/html; charset=utf-8');r.end(fs.readFileSync(path.join(__dirname,'index.html')));
 });
+const GRACE=90000; // ms que se guarda a un jugador caido para que pueda volver
+function dropP(L,p,left){
+ if(p.dcT){clearTimeout(p.dcT);p.dcT=0}
+ if(L.players.get(p.id)!==p)return;
+ L.players.delete(p.id);
+ if(L.host===p.id){const h=[...L.players.values()].find(q=>!q.dc);L.host=h?h.id:(L.players.keys().next().value||null)}
+ if(!L.players.size){lobbies.delete(L.id);return}
+ if(left)bc(L,{t:'chat',sys:1,x:p.name+' left the expedition.'});
+ pushLobby(L)}
+function attach(L,p,sock){
+ sock.on('data',d=>{if(p.sock!==sock)return;p.last=Date.now();p.buf=Buffer.concat([p.buf,d]);readFrames(p,m=>{try{onMsg(L,p,JSON.parse(m))}catch(e){}})});
+ const bye=()=>{
+  if(p.sock!==sock)return; // un socket viejo que ya fue reemplazado no debe tocar al jugador
+  p.sock=null;
+  if(L.state==='lobby'){dropP(L,p);return}
+  p.dc=Date.now();p.in={}; // partida en curso: queda como fantasma (invulnerable) hasta que vuelva o venza el plazo
+  bc(L,{t:'chat',sys:1,x:p.name+' lost connection. Waiting '+GRACE/1000+'s for them to come back.'});
+  p.dcT=setTimeout(()=>dropP(L,p,1),GRACE)};
+ sock.on('close',bye);sock.on('error',bye)}
 srv.on('upgrade',(q,sock)=>{
  let u;try{u=new URL(q.url,'http://x')}catch(e){sock.destroy();return}
- const L=lobbies.get((u.searchParams.get('lobby')||'').toUpperCase());
- if(!L||L.players.size>=4||L.state!=='lobby'){sock.destroy();return}
+ const L=lobbies.get((u.searchParams.get('lobby')||'').toUpperCase()),rp=L?L.players.get(u.searchParams.get('rc')||''):null,back=!!(rp&&rp.tok&&rp.tok===u.searchParams.get('tok'));
+ if(!L||(!back&&(L.players.size>=4||L.state!=='lobby'))){sock.destroy();return}
  sock.setNoDelay(true);
  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+crypto.createHash('sha1').update(q.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')+'\r\n\r\n');
- const c=u.searchParams.get('cls');
- const p={id:crypto.randomBytes(3).toString('hex'),sock,name:(u.searchParams.get('name')||'Anon').slice(0,14),cls:CL[c]?c:'vanguard',skin:Math.max(0,Math.min(27,parseInt(u.searchParams.get('skin'))||0)),body:Math.max(0,Math.min(31,parseInt(u.searchParams.get('body'))||0)),ready:false,in:{},buf:Buffer.alloc(0)};
- L.players.set(p.id,p);if(!L.host)L.host=p.id;
- send(p,{t:'hi',id:p.id,tiers:TIERS,cls:CL,gear:GEAR});pushLobby(L);
- sock.on('data',d=>{p.buf=Buffer.concat([p.buf,d]);readFrames(p,m=>{try{onMsg(L,p,JSON.parse(m))}catch(e){}})});
- const bye=()=>{if(!L.players.delete(p.id))return;if(L.host===p.id)L.host=L.players.keys().next().value||null;if(!L.players.size)lobbies.delete(L.id);else pushLobby(L)};
- sock.on('close',bye);sock.on('error',bye);
-});
+ let p;
+ if(back){ // reconexion: mismo jugador, socket nuevo
+  p=rp;const old=p.sock;p.sock=sock;p.buf=Buffer.alloc(0);p.in={};p.last=Date.now();p.dc=0;
+  if(p.dcT){clearTimeout(p.dcT);p.dcT=0}
+  if(old)try{old.destroy()}catch(e){}
+  send(p,{t:'hi',id:p.id,tok:p.tok,tiers:TIERS,cls:CL,gear:GEAR,rc:1});
+  if(L.state==='active'&&L.fm){send(p,{...L.fm,ti:L.ti,lp:L.lp,fl:L.floor,rc:1});sync(p)}
+  send(p,{t:'lobby',...info(L)});
+  bc(L,{t:'chat',sys:1,x:p.name+' reconnected.'})}
+ else{
+  const c=u.searchParams.get('cls');
+  p={id:crypto.randomBytes(3).toString('hex'),tok:crypto.randomBytes(8).toString('hex'),last:Date.now(),dc:0,sock,name:(u.searchParams.get('name')||'Anon').slice(0,14),cls:CL[c]?c:'vanguard',skin:Math.max(0,Math.min(27,parseInt(u.searchParams.get('skin'))||0)),body:Math.max(0,Math.min(31,parseInt(u.searchParams.get('body'))||0)),ready:false,in:{},buf:Buffer.alloc(0)};
+  L.players.set(p.id,p);if(!L.host)L.host=p.id;
+  send(p,{t:'hi',id:p.id,tok:p.tok,tiers:TIERS,cls:CL,gear:GEAR});pushLobby(L)}
+ attach(L,p,sock)});
 function onMsg(L,p,m){
+ if(m.t==='chat'){const x=String(m.x==null?'':m.x).replace(/[\x00-\x1f\x7f]+/g,' ').trim().slice(0,120),now=Date.now();if(!x||now-(p.ct||0)<400)return;p.ct=now;bc(L,{t:'chat',id:p.id,n:p.name,c:p.cls,x});return}
  if(m.t==='cls'&&CL[m.v]&&L.state==='lobby'){p.cls=m.v;pushLobby(L)}
  else if(m.t==='skin'){p.skin=Math.max(0,Math.min(27,m.v|0));p.body=Math.max(0,Math.min(31,m.b|0))}
  else if(m.t==='ready'&&L.state==='lobby'){p.ready=!p.ready;pushLobby(L)}
@@ -160,7 +187,7 @@ function genFloor(L){
  for(let i=0;i<n;i++){const r=Math.random(),ty_=r<.22?'s':r<.34?'x':r<.42?'k':r<.48?'h':r<.53?'v':'c';L.en.push((Math.random()<.08?mkElite:mkEn)(L,ty_,free(L,12)))}
  L.en.push(mkBoss(L,{x:(W-10)*TS,y:H/2*TS},BK[(L.floor-1)%BK.length]));
  let i=0;for(const p of L.players.values()){p.x=L.forge.x+80;p.y=H/2*TS+(i++-1.5)*34;if(!p.alive){p.alive=true;p.hp=p.mhp*.5}p.in={};p.shop=stock(L);sync(p)}
- bc(L,{t:'floor',mode:'tower',grid:Array.from(g).join(''),W:L.W,H:L.H,TS,fl:L.floor,ti:L.ti,lp:L.lp,forge:L.forge,vend:L.vend,portal:L.portal});
+ bc(L,L.fm={t:'floor',mode:'tower',grid:Array.from(g).join(''),W:L.W,H:L.H,TS,fl:L.floor,ti:L.ti,lp:L.lp,forge:L.forge,vend:L.vend,portal:L.portal});
 }
 
 // ---- Enemigos nuevos: Rammer (k) carga en linea recta, Mender (h) cura aliados, Summoner (v) invoca ----
@@ -296,7 +323,7 @@ function kill(L,e,p){
  if((B||M)&&L.mode==='waves'){for(const q of L.players.values())if(q.alive)q.pts+=B?2:1;bc(L,{t:'toast',text:B?BN[e.bk||'p']+' down! +2 CIRC':'Elite down! +1 CIRC'})}
  else if(B){for(const q of L.players.values())if(q.alive)q.pts+=2;L.portal.on=true;bc(L,{t:'toast',text:BN[e.bk||'p']+' down. Stargate online: press E at the gate to ascend.'})}
 }
-function hurtP(L,p,d){if(!p.alive)return;d*=1-Math.min(.75,p.S.df/(p.S.df+80));p.tk=(p.tk||0)+d;if(p.sh>0){const a=Math.min(p.sh,d);p.sh-=a;d-=a}p.hp-=d;if(p.hp<=0){p.hp=0;p.alive=false}}
+function hurtP(L,p,d){if(!p.alive||p.dc)return;d*=1-Math.min(.75,p.S.df/(p.S.df+80));p.tk=(p.tk||0)+d;if(p.sh>0){const a=Math.min(p.sh,d);p.sh-=a;d-=a}p.hp-=d;if(p.hp<=0){p.hp=0;p.alive=false}}
 function fire(L,p,c,a){
  const T=TW[p.eqw.n],K=T[1],rd=Math.round;let d=dmgOf(p)*T[2]*(CL[p.cls].wm||1);p.cd=T[3]*(CL[p.cls].cdm||1);L.fx.push(['a',p.id]);
  if(Math.random()*100<p.S.cr)d*=2;
@@ -425,7 +452,7 @@ function startWaves(L){
  L.wv={n:0,st:'break',t:6,tot:0,q:0,k:0,bs:0,cap:0,sp:0,int:1,boss:'m'};
  L.ti=tierOf(1);L.lp=0;
  let i=0;for(const p of L.players.values()){p.x=C+(i++-(L.players.size-1)/2)*40;p.y=CY-120;p.alive=true;p.hp=p.mhp;p.eu=p.S.meu;p.skip=0;p.in={};p.shop=stock(L);sync(p)}
- bc(L,{t:'floor',mode:'waves',waves:1,grid:Array.from(g).join(''),W:ANW,H:AN,TS,fl:1,ti:L.ti,lp:0,forge:L.forge,vend:L.vend,portal:L.portal,sp:SPAWN,ring:230});
+ bc(L,L.fm={t:'floor',mode:'waves',waves:1,grid:Array.from(g).join(''),W:ANW,H:AN,TS,fl:1,ti:L.ti,lp:0,forge:L.forge,vend:L.vend,portal:L.portal,sp:SPAWN,ring:230});
  bc(L,{t:'toast',text:'INFINITE WAVES: survive. First wave in 6s.'});
 }
 function startWave(L){
@@ -533,10 +560,11 @@ function tick(L){
    k:L.qk.map(q=>[Math.round(q.x),Math.round(q.y),Math.round(q.r),+q.g.toFixed(2)]),
    u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k,isp(d.it)]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life),k.f|0]),ss:(L.ss||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life)])});
   L.fx=[]}
- if(ps.length&&!alive.length){L.state='over';
+ const conn=ps.filter(p=>!p.dc);if(conn.length&&!conn.some(p=>p.alive)){L.state='over';
   bc(L,{t:'over',mode:L.mode,fl:L.mode==='waves'?L.wv.n:L.floor,ti:L.ti,tm:Math.round(L.t/30),st:ps.map(p=>({name:p.name,kills:p.kills,lvl:p.lvl,tier:p.eqw.t,dmg:Math.round(p.dd||0),tk:Math.round(p.tk||0)}))});
-  setTimeout(()=>{if(!lobbies.has(L.id))return;L.state='lobby';for(const p of L.players.values())p.ready=false;pushLobby(L)},7000)}
+  setTimeout(()=>{if(!lobbies.has(L.id))return;L.state='lobby';for(const p of [...L.players.values()])if(p.dc)dropP(L,p);for(const p of L.players.values())p.ready=false;pushLobby(L)},7000)}
 }
 setInterval(()=>{for(const L of lobbies.values())if(L.state==='active')try{tick(L)}catch(e){console.error(e)}},1000/30);
+setInterval(()=>{const n=Date.now();for(const L of lobbies.values())for(const p of L.players.values()){if(!p.sock)continue;if(n-(p.last||n)>30000){try{p.sock.destroy()}catch(e){}continue}try{p.sock.write(Buffer.from([0x89,0]))}catch(e){}}},10000);
 process.on('uncaughtException',e=>console.error(e));
 srv.listen(PORT,()=>console.log(`Ampere Ascent listo: http://localhost:${PORT}`));
