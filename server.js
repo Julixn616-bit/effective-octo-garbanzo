@@ -76,7 +76,7 @@ const CL={
  juggernaut:{name:'Gravity Juggernaut',role:'Vortex Pull / Siege',hp:190,spd:170,dmg:22,rate:.6,kind:'melee',range:84,wm:.5245,
   q:{n:'Gravity Vortex',d:'Opens a singularity that drags enemies in for 3s, then collapses with a stunning implosion.',cd:8,eu:35,r:260,pull:1,m:.8,slow:1.5,col:'#a8a29e',x:'vortex'},
   r:{n:'Seismic Slam',d:'Ground slam that stuns and hurls enemies away, followed by a bigger aftershock.',cd:15,eu:45,r:200,m:1,slow:2.5,col:'#b45309',waves:[[0,1,2.2,1,60],[.55,1.5,1,.5,130]]}},
- marksman:{name:'Railgun Marksman',role:'Long-range Piercing',hp:90,spd:190,dmg:30,rate:.7,kind:'rail',pspd:900,wm:.303,
+ marksman:{name:'Railgun Marksman',role:'Long-range Piercing',hp:90,spd:190,dmg:33,rate:.7,kind:'rail',pspd:900,wm:.303,hg:.05,dg:.075,
   q:{n:'Piercing Shot',d:'Beam that pierces everything in line; each enemy hit takes 20% more. Hit 3 or more to refund 2s of cooldown.',cd:6,eu:30,line:700,m:3,ramp:.2,kb:40},
   r:{n:'Rail Lance',d:'Locks on for 0.8s, then fires a devastating lance that stuns and punches enemies back.',cd:18,eu:50,line:1100,m:6,charge:.8,stun:1.2,kb:90}}
 };
@@ -91,8 +91,8 @@ const TM=[['Vacuum Tube Capacitor',6,2,2,0],['Diode Array',3,4,0,0],['Resistor N
 const PB={w:50,a:45,m:56},TP={w:TW,a:TA,m:TM},GEAR={MAT};
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
 // Comida (drop al matar). f: 0=Small 30%, 1=Medium 67%, 2=Buffet 100%, 3=Cosmic Meatballs 100% + energia llena (de la vida maxima)
-const FOOD=[['Small',.30,'#86efac'],['Medium',.67,'#4ade80'],['Buffet',1,'#facc15'],['Cosmic Meatballs',1,'#c084fc',1]],FOOD_P=.08,FOOD_LOW=.15;
-const foodRoll=g=>{const r=Math.random(),w=g?[.3,.75,.97]:[.59,.89,.98];return r<w[0]?0:r<w[1]?1:r<w[2]?2:3}; // normal 59/30/9/2, elite/jefe 30/45/22/3
+const FOOD=[['Small',.30,'#86efac'],['Medium',.67,'#4ade80'],['Buffet',1,'#facc15'],['Cosmic Meatballs',1,'#c084fc',1]],FOOD_P=.05,FOOD_LOW=.094;
+const foodRoll=g=>{const r=Math.random(),w=g?[.3,.75,.97]:[.5828,.8791,.968];return r<w[0]?0:r<w[1]?1:r<w[2]?2:3}; // normal 58.3/29.6/8.9/3.2 (la Meatball sigue en 0.16% absoluto: 5% x 3.2%), elite/jefe 30/45/22/3
 // Ranura de inventario: drop raro (0.5% normales, 1% elite/jefe). Cada jugador empieza con CAP0 ranuras y puede llegar a CAPMAX.
 const CAP0=16,CAPMAX=64,SLOT_P=.005,SLOT_PE=.01;
 // Cosmic Meatballs: se pueden comer con la vida llena; dan velocidad (x2 = +100%) y dano (x1.5 = +50%) durante COSMIC_T segundos (p.cb = segundos restantes)
@@ -110,12 +110,12 @@ function ser(it){if(!it)return null;const T=TP[it.k][it.n],s=sc_(it),r=Math.roun
  else if(it.k==='a'){ln=`DEF ${r(T[1]*s)} | HP +${r(T[2]*s)} | SPD ${T[3]>=0?'+':''}${T[3]}`;nx='+6% DEF / HP'}
  else{ln=`DMG +${r(T[1]*s)}% | CRIT +${r(T[2]*s)}% | EU/s +${r(T[3]*s)}${T[4]?' | DEF +'+r(T[4]*s):''}`;nx='+6% to all stats'}
  return{i:it.i,k:it.k,t:it.t,oc:it.oc,nm:nm(it),ln,nx,sp:it.k==='w'?wsp(it):null,ic:it.k==='w'?T[6]:it.k==='a'?'🦺':'🔌',pr:price(it),sv:Math.floor(price(it)*.5),oc$:ocCost(it)}}
-const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*.06)*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1);
+const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*(CL[p.cls].dg||.06))*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1);
 function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*3,hp:N.vit*18,sp:1,eu:0,dm:1+N.ovc*.06,cr:(CL[p.cls].crit||0)*100+N.vlt*2.5,meu:100+N.vlt*10,cdr:N.vlt*.035,mv:N.plt*6,rg:N.vit*.45};
  if(a){const T=TA[a.n],s=sc_(a);S.df+=T[1]*s;S.hp+=T[2]*s;S.sp+=T[3]/100}
  if(m){const T=TM[m.n],s=sc_(m);S.dm+=T[1]*s/100;S.cr+=T[2]*s;S.eu+=T[3]*s;S.df+=T[4]*s}
  if(w)S.cr+=TW[w.n][4]+w.oc*.8;
- p.S=S;p.mhp=Math.round((CL[p.cls].hp+S.hp)*(1+(p.lvl-1)*.08));p.hp=Math.min(p.mhp,(p.hp||0)+p.mhp-o);S.dmg=Math.round(dmgOf(p)*TW[w.n][2]*(CL[p.cls].wm||1))}
+ p.S=S;p.mhp=Math.round((CL[p.cls].hp+S.hp)*(1+(p.lvl-1)*(CL[p.cls].hg||.08)));p.hp=Math.min(p.mhp,(p.hp||0)+p.mhp-o);S.dmg=Math.round(dmgOf(p)*TW[w.n][2]*(CL[p.cls].wm||1))}
 const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr});
 function startRun(L){
  L.floor=1;L.state='active';L.t=0;L.hk=[];
@@ -128,8 +128,14 @@ const blk=(L,x,y,r)=>{for(let tx=Math.floor((x-r)/TS);tx<=Math.floor((x+r)/TS);t
 const mv=(L,o,dx,dy,r)=>{if(o.ty){o.x=Math.max(8,Math.min(L.W*TS-8,o.x+dx));o.y=Math.max(8,Math.min(L.H*TS-8,o.y+dy));return}if(!blk(L,o.x+dx,o.y,r))o.x+=dx;if(!blk(L,o.x,o.y+dy,r))o.y+=dy};
 const free=(L,minX)=>{for(let i=0;i<200;i++){const x=ri(minX,L.W-2)*TS+TS/2,y=ri(1,L.H-2)*TS+TS/2;if(!blk(L,x,y,18))return{x,y}}return{x:(L.W-6)*TS,y:L.H/2*TS}};
 // c=Piston block (stomp), s=Dynamo Hatch (ranged), x=Battery Buffer (explodes), b=Piston Array (boss, earthquakes)
+// ---- Balance de jefes. En waves el multiplicador de vida/dano SUBE con el tier (los jugadores escalan mas rapido que los enemigos y llegaban a one-shotear todo) ----
+const BOSS_HP=1.6,BOSS_HP_T=.55;      // waves: vida del jefe x(1.6 + tier*.55)  -> x1.6 en ULV ... x9.3 en el tier 14
+const BOSS_DMG=1.3,BOSS_DMG_T=.09;    // waves: dano del jefe x(1.3 + tier*.09)  -> x1.3 ... x2.56
+const BOSS_HP_TW=1.4,BOSS_DMG_TW=1.2; // modo Torre: buff fijo y mas suave
+const MINI_HP=1.6;                    // mini-jefe (waves no multiplo de 5): +60% de vida
+const BOSS_HIT_CAP=.12,MINI_HIT_CAP=.3; // un solo golpe no puede sacar mas de este % de la vida maxima del jefe / mini-jefe / elite
 const NEWEN={k:{hp:55,dmg:14,spd:80,r:13},h:{hp:32,dmg:0,spd:68,r:12},v:{hp:75,dmg:0,spd:55,r:15}}; // k=Rammer (carga), h=Mender (cura), v=Summoner (invoca)
-const mkEn=(L,ty,pos)=>{const N=NEWEN[ty],W_=L.mode==='waves',B=ty==='b',M=ty==='m',sc=(1+L.ti*.55)*(1+L.lp*2)*(W_?1+((L.wv.n-1)%3)*.18:1),co=W_&&(B||M)?1+.6*(L.players.size-1):1,hp=Math.round((N?N.hp:B?700:M?260:ty==='s'?24:ty==='x'?20:40)*sc*co);return{id:++L.eid,ty,x:pos.x,y:pos.y,hp,mhp:hp,dmg:(N?N.dmg:B?16:M?14:ty==='s'?8:ty==='x'?30:10)*sc*.9,spd:N?N.spd+L.ti*1.5:B?70:M?85:ty==='s'?75:ty==='x'?120:90+L.ti*2,r:N?N.r:B?30:M?20:13,cd:rnd(0,1.5),cc:0,sk:rnd(1,3),wu:0,qt:4,sl:0,bu:0,tt:0}};
+const mkEn=(L,ty,pos)=>{const N=NEWEN[ty],W_=L.mode==='waves',B=ty==='b',M=ty==='m',sc=(1+L.ti*.55)*(1+L.lp*2)*(W_?1+((L.wv.n-1)%3)*.18:1),co=W_&&(B||M)?1+.6*(L.players.size-1):1,bh=B?(W_?BOSS_HP+L.ti*BOSS_HP_T:BOSS_HP_TW):M?MINI_HP:1,bd=B?(W_?BOSS_DMG+L.ti*BOSS_DMG_T:BOSS_DMG_TW):1,hp=Math.round((N?N.hp:B?700:M?260:ty==='s'?24:ty==='x'?20:40)*sc*co*bh);return{id:++L.eid,ty,x:pos.x,y:pos.y,hp,mhp:hp,dmg:(N?N.dmg:B?16:M?14:ty==='s'?8:ty==='x'?30:10)*sc*.9*bd,spd:N?N.spd+L.ti*1.5:B?70:M?85:ty==='s'?75:ty==='x'?120:90+L.ti*2,r:N?N.r:B?30:M?20:13,cd:rnd(0,1.5),cc:0,sk:rnd(1,3),wu:0,qt:4,sl:0,bu:0,tt:0}};
 // ---- Jefes: p=Piston Array, f=Electric Blast Furnace, u=Large Turbine. Para agregar uno nuevo: sumarlo a BK/BN, crear su Tick y su rama en tick() ----
 const BK=['p','f','u','a','r'],BN={p:'Piston Array',f:'Electric Blast Furnace',u:'Large Turbine',a:'Assembly Line',r:'Fusion Reactor'};
 const mkBoss=(L,pos,bk)=>{const e=mkEn(L,'b',pos);e.bk=bk;
@@ -274,13 +280,13 @@ function fusionTick(L,e,t,bd,a,alive){
  if(e.cd<=0){e.cd=ph?1.5:2.4;for(let k=-ph;k<=ph;k++)eshot(L,e,a+k*.2,e.dmg*.9,320)}
  if(F.zc){F.zr=Math.max(200,F.zr-13*DT);F.zt-=DT;if(F.zt<=0){F.zt=.5;for(const p of alive)if(p.alive&&Math.hypot(p.x-e.x,p.y-e.y)>F.zr)hurtP(L,p,e.dmg*.5)}}
  if(bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}}
-function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);if(p)p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
+function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);if(e.ty==='b')d=Math.min(d,e.mhp*BOSS_HIT_CAP);else if(e.ty==='m'||e.el)d=Math.min(d,e.mhp*MINI_HIT_CAP);if(p)p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
 function openSpot(L,x,y){if(!blk(L,x,y,10))return{x,y};for(let r=20;r<=140;r+=20)for(let k=0;k<8;k++){const a=k*Math.PI/4,nx=x+Math.cos(a)*r,ny=y+Math.sin(a)*r;if(!blk(L,nx,ny,10))return{x:nx,y:ny}}const al=[...L.players.values()].find(q=>q.alive);return al?{x:al.x,y:al.y}:{x,y}}
 function kill(L,e,p){
  if(e.mi){if(p)p.kills++;return}
  const sp_=openSpot(L,e.x,e.y);if(e.ty==='b')L.hz=[];if(e.bk==='a')for(const o of L.en)if(o.mi===e.id)o.dead=1;
  const B=e.ty==='b',M=e.ty==='m'||!!e.el,sc=Math.ceil((3+L.ti*1.5)*(B?12:M?5:1));if(p)p.kills++;
- {const low=[...L.players.values()].some(q=>q.alive&&q.hp<q.mhp*.4),nh=B?3:M?1:Math.random()<(low?FOOD_LOW:FOOD_P)?1:0; // comida: 8% (15% si alguien esta bajo 40% de vida), elite/mini-jefe 100%, jefe x3
+ {const low=[...L.players.values()].some(q=>q.alive&&q.hp<q.mhp*.4),nh=B?3:M?1:Math.random()<(low?FOOD_LOW:FOOD_P)?1:0; // comida: 5% (9.4% si alguien esta bajo 40% de vida), elite/mini-jefe 100%, jefe x3
   for(let n=nh;n--;)(L.hk=L.hk||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:15,f:foodRoll(B||M)})}
  if(Math.random()<(B||M?SLOT_PE:SLOT_P))(L.ss=L.ss||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:60});
  for(let n=B?2:1;n--;)if(B||M||Math.random()<.14)L.dr.push({x:sp_.x+rnd(-14,14),y:sp_.y+rnd(-14,14),it:roll(L.ti),life:90});
