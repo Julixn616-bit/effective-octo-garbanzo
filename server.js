@@ -19,13 +19,14 @@ const send=(p,o)=>{if(!p.sock)return;try{p.sock.write(frame(JSON.stringify(o)))}
 const bc=(L,o)=>{const f=frame(JSON.stringify(o));for(const p of L.players.values())if(p.sock)try{p.sock.write(f)}catch(e){}};
 
 // ---- Lobbies ----
-const info=L=>({id:L.id,name:L.name,state:L.state,mode:L.mode,floor:L.floor,n:L.players.size,host:L.host,players:[...L.players.values()].map(p=>({id:p.id,name:p.name,cls:p.cls,ready:p.ready}))});
+const info=L=>({id:L.id,name:L.name,state:L.state,mode:L.mode,dif:dfI(L),mods:L.mods||[],floor:L.floor,n:L.players.size,host:L.host,players:[...L.players.values()].map(p=>({id:p.id,name:p.name,cls:p.cls,ready:p.ready}))});
 const pushLobby=L=>bc(L,{t:'lobby',...info(L)});
 const json=(r,o)=>{r.setHeader('Content-Type','application/json');r.end(JSON.stringify(o))};
 const srv=http.createServer((q,r)=>{
  let u;try{u=new URL(q.url,'http://x')}catch(e){r.statusCode=400;return r.end()}
+ if(u.pathname==='/api/mods')return json(r,MODS);
  if(u.pathname==='/api/lobbies')return json(r,[...lobbies.values()].map(info));
- if(u.pathname==='/api/create'){const L={id:mkCode(),name:(u.searchParams.get('name')||'Expedition').slice(0,24),players:new Map(),state:'lobby',mode:'tower',host:null,floor:1,eid:0};lobbies.set(L.id,L);setTimeout(()=>{if(!L.players.size)lobbies.delete(L.id)},120000);return json(r,{id:L.id})}
+ if(u.pathname==='/api/create'){const L={id:mkCode(),name:(u.searchParams.get('name')||'Expedition').slice(0,24),players:new Map(),state:'lobby',mode:'tower',dif:1,mods:[],host:null,floor:1,eid:0};lobbies.set(L.id,L);setTimeout(()=>{if(!L.players.size)lobbies.delete(L.id)},120000);return json(r,{id:L.id})}
  if(u.pathname.startsWith('/sprites/')){const f=path.basename(u.pathname),fp=path.join(__dirname,'sprites',f);if(/^[a-z0-9_]+\.png$/.test(f)&&fs.existsSync(fp)){r.setHeader('Content-Type','image/png');return r.end(fs.readFileSync(fp))}r.statusCode=404;return r.end()}
  r.setHeader('Content-Type','text/html; charset=utf-8');r.end(fs.readFileSync(path.join(__dirname,'index.html')));
 });
@@ -74,7 +75,11 @@ function onMsg(L,p,m){
  if(m.t==='cls'&&CL[m.v]&&L.state==='lobby'){p.cls=m.v;pushLobby(L)}
  else if(m.t==='skin'){p.skin=Math.max(0,Math.min(27,m.v|0));p.body=Math.max(0,Math.min(31,m.b|0))}
  else if(m.t==='ready'&&L.state==='lobby'){p.ready=!p.ready;pushLobby(L)}
- else if(m.t==='mode'&&L.host===p.id&&L.state==='lobby'&&(m.v==='tower'||m.v==='waves')){L.mode=m.v;pushLobby(L)}
+ else if(m.t==='mode'&&L.host===p.id&&L.state==='lobby'&&(m.v==='tower'||m.v==='waves')){L.mode=m.v;L.mods=(L.mods||[]).filter(i=>okM(L,MID.get(i)));pushLobby(L)}
+ else if(m.t==='dif'&&L.host===p.id&&L.state==='lobby'&&Number.isInteger(m.v)&&m.v>=0&&m.v<DIFFS.length){L.dif=m.v;pushLobby(L)}
+ else if(m.t==='mod'&&L.host===p.id&&L.state==='lobby')toggleMod(L,p,m.v);
+ else if(m.t==='modr'&&L.host===p.id&&L.state==='lobby')rollMods(L,m.v);
+ else if(m.t==='modc'&&L.host===p.id&&L.state==='lobby'){L.mods=[];pushLobby(L)}
  else if(m.t==='start'&&L.host===p.id&&L.state==='lobby'){const w=[...L.players.values()].filter(q=>q.id!==L.host&&!q.ready).length;if(w)send(p,{t:'toast',text:`Waiting for ${w} player${w>1?'s':''} to be ready.`});else startRun(L)}
  else if(m.t==='in'&&L.state==='active'){const a=+m.a;p.in={u:!!m.u,d:!!m.d,l:!!m.l,r:!!m.r,f:!!m.f,a:Number.isFinite(a)?a:0}}
  else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='rpk')respec(L,p);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
@@ -230,7 +235,7 @@ function ser(it){if(!it)return null;const T=TP[it.k][it.n],s=sc_(it),r=Math.roun
  else if(it.k==='a'){ln=`DEF ${r(T[1]*s)} | HP +${r(T[2]*s)} | SPD ${T[3]>=0?'+':''}${T[3]}`;nx='+6% DEF / HP'}
  else{ln=`DMG +${r(T[1]*s)}% | CRIT +${r(T[2]*s)}% | EU/s +${r(T[3]*s)}${T[4]?' | DEF +'+r(T[4]*s):''}`;nx='+6% to all stats'}
  return{i:it.i,k:it.k,t:it.t,oc:it.oc,nm:nm(it),ln,nx,sp:isp(it),ic:it.k==='w'?T[6]:it.k==='a'?'🦺':'🔌',pr:price(it),sv:Math.floor(price(it)*.5),oc$:ocCost(it)}}
-const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*(CL[p.cls].dg||.06))*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1);
+const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*(CL[p.cls].dg||.06))*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1)*(p.mf?(p.mf.glass?1.5:1)*(p.mf.bers?1+(1-Math.max(0,p.hp)/(p.mhp||1))*.8:1):1);
 function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*3,hp:N.vit*18,sp:1,eu:0,dm:1+N.ovc*.06,cr:(CL[p.cls].crit||0)*100+N.vlt*2.5,meu:100+N.vlt*10,cdr:N.vlt*.035,mv:N.plt*6,rg:N.vit*.45};
  if(a){const T=TA[a.n],s=sc_(a);S.df+=T[1]*s;S.hp+=T[2]*s;S.sp+=T[3]/100}
  if(m){const T=TM[m.n],s=sc_(m);S.dm+=T[1]*s/100;S.cr+=T[2]*s;S.eu+=T[3]*s;S.df+=T[4]*s}
@@ -239,10 +244,12 @@ function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*
  p.S=S;p.mhp=Math.round((CL[p.cls].hp+S.hp)*(1+(p.lvl-1)*(CL[p.cls].hg||.08)));p.hp=Math.min(p.mhp,(p.hp||0)+p.mhp-o);S.dmg=Math.round(dmgOf(p)*TW[w.n][2]*(CL[p.cls].wm||1))}
 const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr,pk:p.pk||[],rc:respecCost(p),qa:aOf(p,'q'),ra:aOf(p,'r')});
 function startRun(L){
- L.floor=1;L.state='active';L.t=0;L.hk=[];
- for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,cb:0,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},pk:[],ql:1,rl:1,inv:[],cap:CAP0,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
+ L.floor=1;L.state='active';L.t=0;L.hk=[];L.bossK=0;
+ L.mods=(L.mods||[]).filter(i=>okM(L,MID.get(i)));L.mf={};for(const i of L.mods)L.mf[i]=1;L.mrw=Math.max(.5,Math.min(4,L.mods.reduce((a,i)=>a*MID.get(i)[3],1)));L.mst=3;
+ for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,cb:0,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},pk:[],ql:1,rl:1,inv:[],cap:L.mf.cramp?8:CAP0,mf:L.mf,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
 
  if(L.mode==='waves')startWaves(L);else genFloor(L);
+ if(L.mods.length)bc(L,{t:'toast',text:'MODIFIERS: '+L.mods.map(i=>MID.get(i)[1]).join(', ')});
 }
 const solid=(L,tx,ty)=>tx<0||ty<0||tx>=L.W||ty>=L.H||L.g[ty*L.W+tx]>=1; // 1=pared, 2=estacion (Forge/Vendor) -> ambas son solidas
 const blk=(L,x,y,r)=>{for(let tx=Math.floor((x-r)/TS);tx<=Math.floor((x+r)/TS);tx++)for(let ty=Math.floor((y-r)/TS);ty<=Math.floor((y+r)/TS);ty++)if(solid(L,tx,ty))return true;return false};
@@ -250,13 +257,69 @@ const mv=(L,o,dx,dy,r)=>{if(o.ty){o.x=Math.max(8,Math.min(L.W*TS-8,o.x+dx));o.y=
 const free=(L,minX)=>{for(let i=0;i<200;i++){const x=ri(minX,L.W-2)*TS+TS/2,y=ri(1,L.H-2)*TS+TS/2;if(!blk(L,x,y,18))return{x,y}}return{x:(L.W-6)*TS,y:L.H/2*TS}};
 // c=Piston block (stomp), s=Dynamo Hatch (ranged), x=Battery Buffer (explodes), b=Piston Array (boss, earthquakes)
 // ---- Balance de jefes. En waves el multiplicador de vida/dano SUBE con el tier (los jugadores escalan mas rapido que los enemigos y llegaban a one-shotear todo) ----
+// ---- Modificadores de run: los elige el host en el lobby (hasta MAXM) ----
+// [id, nombre, descripcion, multiplicador de recompensa (scrap/xp), grupo, solo waves]
+const MODS=[
+ ['fast','Overclocked Mobs','Enemies move 30% faster.',1.15,'foe',0],
+ ['giants','Heavy Metal','Enemies are bigger and tougher (+40% HP) but 15% slower.',1.1,'foe',0],
+ ['swarm','Swarm Protocol','Waves: 50% more enemies, each with 40% less HP.',1.1,'foe',1],
+ ['elite','Elite Rush','Waves: 10% of all spawns are elites.',1.4,'foe',1],
+ ['escort','Bodyguards','Waves: the boss or mini-boss arrives with elite escorts.',1.3,'foe',1],
+ ['volatile','Volatile Cores','Enemies explode when they die, hurting nearby players.',1.2,'foe',0],
+ ['regen','Self-Repair','Enemies regenerate 2% of their HP per second.',1.15,'foe',0],
+ ['bullet','Bullet Hell','Enemy projectiles fly 35% faster.',1.15,'foe',0],
+ ['escal','Escalation','Enemy damage grows 8% per minute (up to +150%).',1.2,'foe',0],
+ ['glass','Glass Cannon','You deal 50% more damage but take 80% more.',1.2,'you',0],
+ ['noreg','No Repairs','No natural HP regeneration. Food still heals.',1.25,'you',0],
+ ['famine','Famine','Enemies never drop food.',1.3,'you',0],
+ ['brown','Brownout','EU regenerates 50% slower.',1.1,'you',0],
+ ['over','Overheat','Skill cooldowns recover 30% slower.',1.15,'you',0],
+ ['heavy','Heavy Frame','You move 15% slower.',1.1,'you',0],
+ ['cramp','Tight Storage','Start with 8 inventory slots instead of 16.',1.05,'you',0],
+ ['feast','Feast','Food drops 3x more often.',.9,'help',0],
+ ['charge','Overcharge','EU regenerates twice as fast.',.9,'help',0],
+ ['tough','Tough Skin','You take 25% less damage.',.8,'help',0],
+ ['vamp','Vampiric Circuits','Heal 4% of the damage you deal.',.85,'help',0],
+ ['chaos','Chaos Rolls','Every enemy spawns with random HP, speed and damage.',1.1,'wild',0],
+ ['turbo','Turbo Mode','Everything is 25% faster: you, enemies, attacks and cooldowns.',1,'wild',0],
+ ['loot','Loot Goblin','Gear drops 2.5x more often, but enemies have 30% more HP.',1,'wild',0],
+ ['bounty','Bounty Hunter','Enemies have 25% more HP, but scrap and XP are boosted a lot.',1.6,'wild',0],
+ ['bers','Berserker','Deal up to +80% damage as your HP drops.',.95,'wild',0],
+ ['storm','Electric Storm','Lightning strikes near you. Dodge the warning rings.',1.2,'wild',0],
+ ['rush','Short Breaks','Waves: only 8s between waves instead of 20.',1.15,'wild',1]];
+const MID=new Map(MODS.map(m=>[m[0],m])),MAXM=5,okM=(L,m)=>!!m&&(!m[5]||L.mode==='waves');
+function toggleMod(L,p,id){const m=MID.get(id);if(!m||!okM(L,m))return;const a=L.mods||(L.mods=[]),i=a.indexOf(id);
+ if(i>=0)a.splice(i,1);else if(a.length<MAXM)a.push(id);else send(p,{t:'toast',text:'Maximum '+MAXM+' modifiers.'});pushLobby(L)}
+function rollMods(L,n){n=Math.max(1,Math.min(MAXM,n|0));L.mods=MODS.filter(m=>okM(L,m)).map(m=>m[0]).sort(()=>Math.random()-.5).slice(0,n);pushLobby(L)}
+function stormTick(L){ // Electric Storm: rayos con aviso cerca de cada jugador
+ if(!L.mf||!L.mf.storm||L.state!=='active')return;
+ L.mst=(L.mst||3)-DT;if(L.mst>0)return;L.mst=Math.max(1.4,4-L.ti*.2);
+ const d=16*(1+L.ti*.55)*(1+L.lp*2);
+ for(const p of L.players.values())if(p.alive){
+  const x=Math.max(40,Math.min(L.W*TS-40,p.x+rnd(-220,220))),y=Math.max(40,Math.min(L.H*TS-40,p.y+rnd(-220,220)));
+  L.fx.push(['w',Math.round(x),Math.round(y),70,.9]);
+  later(L,.9,()=>{L.fx.push(['r',Math.round(x),Math.round(y),70,'#fde047']);for(const q of L.players.values())if(q.alive&&Math.hypot(q.x-x,q.y-y)<70)hurtP(L,q,d)})}}
+const DIFFS=[['Rookie',.7,.6,.8,.8],['Normal',1,1,1,1],['Veteran',1.3,1.2,1.15,1.2],['Expert',1.7,1.45,1.3,1.45],['Elite',2.2,1.8,1.5,1.8],['Nightmare',3,2.3,1.75,2.3],['Apocalypse',4,3,2,3]]; // modo waves: [nombre, vida enemigos, dano enemigos, cantidad de enemigos, recompensa scrap/xp]
+const dfI=L=>L.dif==null?1:L.dif|0,dfO=L=>{const d=DIFFS[L.mode==='waves'?dfI(L):1];return{hp:d[1],dm:d[2],cn:d[3]*(L.mf&&L.mf.swarm&&L.mode==='waves'?1.5:1),rw:d[4]*(L.mrw||1)}}; // fuera de waves siempre Normal (x1)
 const BOSS_HP=1.6,BOSS_HP_T=.55;      // waves: vida del jefe x(1.6 + tier*.55)  -> x1.6 en ULV ... x9.3 en el tier 14
 const BOSS_DMG=1.3,BOSS_DMG_T=.09;    // waves: dano del jefe x(1.3 + tier*.09)  -> x1.3 ... x2.56
 const BOSS_HP_TW=1.4,BOSS_DMG_TW=1.2; // modo Torre: buff fijo y mas suave
 const MINI_HP=1.6;                    // mini-jefe (waves no multiplo de 5): +60% de vida
 const BOSS_HIT_CAP=.12,MINI_HIT_CAP=.3; // un solo golpe no puede sacar mas de este % de la vida maxima del jefe / mini-jefe / elite
 const NEWEN={k:{hp:55,dmg:14,spd:80,r:13},h:{hp:32,dmg:0,spd:68,r:12},v:{hp:75,dmg:0,spd:55,r:15}}; // k=Rammer (carga), h=Mender (cura), v=Summoner (invoca)
-const mkEn=(L,ty,pos)=>{const N=NEWEN[ty],W_=L.mode==='waves',B=ty==='b',M=ty==='m',sc=(1+L.ti*.55)*(1+L.lp*2)*(W_?1+((L.wv.n-1)%3)*.18:1),co=W_&&(B||M)?1+.6*(L.players.size-1):1,bh=B?(W_?BOSS_HP+L.ti*BOSS_HP_T:BOSS_HP_TW):M?MINI_HP:1,bd=B?(W_?BOSS_DMG+L.ti*BOSS_DMG_T:BOSS_DMG_TW):1,hp=Math.round((N?N.hp:B?700:M?260:ty==='s'?24:ty==='x'?20:40)*sc*co*bh);return{id:++L.eid,ty,x:pos.x,y:pos.y,hp,mhp:hp,dmg:(N?N.dmg:B?16:M?14:ty==='s'?8:ty==='x'?30:10)*sc*.9*bd,spd:N?N.spd+L.ti*1.5:B?70:M?85:ty==='s'?75:ty==='x'?120:90+L.ti*2,r:N?N.r:B?30:M?20:13,cd:rnd(0,1.5),cc:0,sk:rnd(1,3),wu:0,qt:4,sl:0,bu:0,tt:0}};
+const mkEn0=(L,ty,pos)=>{const DF=dfO(L),N=NEWEN[ty],W_=L.mode==='waves',B=ty==='b',M=ty==='m',sc=(1+L.ti*.55)*(1+L.lp*2)*(W_?1+((L.wv.n-1)%3)*.18:1),co=W_&&(B||M)?1+.6*(L.players.size-1):1,bh=B?(W_?BOSS_HP+L.ti*BOSS_HP_T:BOSS_HP_TW):M?MINI_HP:1,bd=B?(W_?BOSS_DMG+L.ti*BOSS_DMG_T:BOSS_DMG_TW):1,hp=Math.round((N?N.hp:B?700:M?260:ty==='s'?24:ty==='x'?20:40)*sc*co*bh*DF.hp);return{id:++L.eid,ty,x:pos.x,y:pos.y,hp,mhp:hp,dmg:(N?N.dmg:B?16:M?14:ty==='s'?8:ty==='x'?30:10)*sc*.9*bd*DF.dm,spd:N?N.spd+L.ti*1.5:B?70:M?85:ty==='s'?75:ty==='x'?120:90+L.ti*2,r:N?N.r:B?30:M?20:13,cd:rnd(0,1.5),cc:0,sk:rnd(1,3),wu:0,qt:4,sl:0,bu:0,tt:0}};
+const mkEn=(L,ty,pos)=>{const e=mkEn0(L,ty,pos),f=L.mf; // aplica los modificadores de run a cada enemigo nuevo
+ if(f){const bo=ty==='b',mi=ty==='m';let h=1,d=1,s=1,r=1;
+  if(f.fast)s*=1.3;
+  if(f.giants){h*=1.4;s*=.85;if(!bo)r*=1.35}
+  if(f.swarm&&!bo&&!mi)h*=.6;
+  if(f.bounty)h*=1.25;
+  if(f.loot)h*=1.3;
+  if(f.chaos){if(!bo)h*=rnd(.7,1.6);s*=rnd(.8,1.3);d*=rnd(.8,1.3)}
+  if(f.escal)d*=1+Math.min(1.5,L.t/1800*.08);
+  if(f.turbo)s*=1.25;
+  e.hp=e.mhp=Math.max(1,Math.round(e.mhp*h));e.dmg*=d;e.spd*=s;e.r=Math.round(e.r*r)}
+ return e};
 // ---- Jefes: p=Piston Array, f=Electric Blast Furnace, u=Large Turbine. Para agregar uno nuevo: sumarlo a BK/BN, crear su Tick y su rama en tick() ----
 const BK=['p','f','u','a','r'],BN={p:'Piston Array',f:'Electric Blast Furnace',u:'Large Turbine',a:'Assembly Line',r:'Fusion Reactor'};
 const mkBoss=(L,pos,bk)=>{const e=mkEn(L,'b',pos);e.bk=bk;
@@ -401,21 +464,22 @@ function fusionTick(L,e,t,bd,a,alive){
  if(e.cd<=0){e.cd=ph?1.5:2.4;for(let k=-ph;k<=ph;k++)eshot(L,e,a+k*.2,e.dmg*.9,320)}
  if(F.zc){F.zr=Math.max(200,F.zr-13*DT);F.zt-=DT;if(F.zt<=0){F.zt=.5;for(const p of alive)if(p.alive&&Math.hypot(p.x-e.x,p.y-e.y)>F.zr)hurtP(L,p,e.dmg*.5)}}
  if(bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}}
-function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);if(e.ty==='b')d=Math.min(d,e.mhp*BOSS_HIT_CAP);else if(e.ty==='m'||e.el)d=Math.min(d,e.mhp*MINI_HIT_CAP);if(p)p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
+function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);if(e.ty==='b')d=Math.min(d,e.mhp*BOSS_HIT_CAP);else if(e.ty==='m'||e.el)d=Math.min(d,e.mhp*MINI_HIT_CAP);if(p){p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));if(p.mf&&p.mf.vamp&&p.alive)p.hp=Math.min(p.mhp,p.hp+Math.min(d,Math.max(0,e.hp))*.04)}e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
 function openSpot(L,x,y){if(!blk(L,x,y,10))return{x,y};for(let r=20;r<=140;r+=20)for(let k=0;k<8;k++){const a=k*Math.PI/4,nx=x+Math.cos(a)*r,ny=y+Math.sin(a)*r;if(!blk(L,nx,ny,10))return{x:nx,y:ny}}const al=[...L.players.values()].find(q=>q.alive);return al?{x:al.x,y:al.y}:{x,y}}
 function kill(L,e,p){
  if(e.mi){if(p)p.kills++;return}
+ if(L.mf&&L.mf.volatile&&e.ty!=='b'){L.fx.push(['r',Math.round(e.x),Math.round(e.y),80,'#f97316']);for(const q of L.players.values())if(q.alive&&near(q,e,80))hurtP(L,q,e.dmg*.8)}
  const sp_=openSpot(L,e.x,e.y);if(e.ty==='b')L.hz=[];if(e.bk==='a')for(const o of L.en)if(o.mi===e.id)o.dead=1;
- const B=e.ty==='b',M=e.ty==='m'||!!e.el,sc=Math.ceil((3+L.ti*1.5)*(B?12:M?5:1));if(p)p.kills++;
- {const low=[...L.players.values()].some(q=>q.alive&&q.hp<q.mhp*.4),nh=B?3:M?1:Math.random()<(low?FOOD_LOW:FOOD_P)?1:0; // comida: 5% (9.4% si alguien esta bajo 40% de vida), elite/mini-jefe 100%, jefe x3
+ const B=e.ty==='b',M=e.ty==='m'||!!e.el,sc=Math.ceil((3+L.ti*1.5)*(B?12:M?5:1)*dfO(L).rw);if(p)p.kills++;if(B)L.bossK=(L.bossK|0)+1;
+ {const low=[...L.players.values()].some(q=>q.alive&&q.hp<q.mhp*.4),nh=L.mf&&L.mf.famine?0:B?3:M?1:Math.random()<(low?FOOD_LOW:FOOD_P)*(L.mf&&L.mf.feast?3:1)?1:0; // comida: 5% (9.4% si alguien esta bajo 40% de vida), elite/mini-jefe 100%, jefe x3
   for(let n=nh;n--;)(L.hk=L.hk||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:15,f:foodRoll(B||M)})}
  if(Math.random()<(B||M?SLOT_PE:SLOT_P))(L.ss=L.ss||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:60});
- for(let n=B?2:1;n--;)if(B||M||Math.random()<.14)L.dr.push({x:sp_.x+rnd(-14,14),y:sp_.y+rnd(-14,14),it:roll(L.ti),life:90});
- for(const q of L.players.values())if(q.alive){q.scrap+=sc;q.xp+=(B?60:M?25:8)*(1+L.ti*.15);while(q.xp>=q.lvl*40){q.xp-=q.lvl*40;q.lvl++;q.sp++;refresh(q);q.hp=Math.min(q.mhp,q.hp+q.mhp*.3);send(q,{t:'toast',text:`Level ${q.lvl}: +1 SP`+(q.lvl%PK_LV===0&&q.lvl<=PK_LV*PK_N?' + SKILL CHOICE':'')+` (press C: Neural Matrix)`});sync(q)}}
+ for(let n=B?2:1;n--;)if(B||M||Math.random()<.14*(L.mf&&L.mf.loot?2.5:1))L.dr.push({x:sp_.x+rnd(-14,14),y:sp_.y+rnd(-14,14),it:roll(L.ti),life:90});
+ for(const q of L.players.values())if(q.alive){q.scrap+=sc;q.xp+=(B?60:M?25:8)*(1+L.ti*.15)*dfO(L).rw;while(q.xp>=q.lvl*40){q.xp-=q.lvl*40;q.lvl++;q.sp++;refresh(q);q.hp=Math.min(q.mhp,q.hp+q.mhp*.3);send(q,{t:'toast',text:`Level ${q.lvl}: +1 SP`+(q.lvl%PK_LV===0&&q.lvl<=PK_LV*PK_N?' + SKILL CHOICE':'')+` (press C: Neural Matrix)`});sync(q)}}
  if((B||M)&&L.mode==='waves'){for(const q of L.players.values())if(q.alive)q.pts+=B?2:1;bc(L,{t:'toast',text:B?BN[e.bk||'p']+' down! +2 CIRC':'Elite down! +1 CIRC'})}
  else if(B){for(const q of L.players.values())if(q.alive)q.pts+=2;L.portal.on=true;bc(L,{t:'toast',text:BN[e.bk||'p']+' down. Stargate online: press E at the gate to ascend.'})}
 }
-function hurtP(L,p,d){if(!p.alive||p.dc)return;d*=1-Math.min(.75,p.S.df/(p.S.df+80));p.tk=(p.tk||0)+d;if(p.sh>0){const a=Math.min(p.sh,d);p.sh-=a;d-=a}p.hp-=d;if(p.hp<=0){p.hp=0;p.alive=false}}
+function hurtP(L,p,d){if(!p.alive||p.dc)return;d*=1-Math.min(.75,p.S.df/(p.S.df+80));if(L.mf){if(L.mf.glass)d*=1.8;if(L.mf.tough)d*=.75}p.tk=(p.tk||0)+d;if(p.sh>0){const a=Math.min(p.sh,d);p.sh-=a;d-=a}p.hp-=d;if(p.hp<=0){p.hp=0;p.alive=false}}
 function fire(L,p,c,a){
  const T=TW[p.eqw.n],K=T[1],rd=Math.round;let d=dmgOf(p)*T[2]*(CL[p.cls].wm||1);p.cd=T[3]*(CL[p.cls].cdm||1);L.fx.push(['a',p.id]);
  if(Math.random()*100<p.S.cr)d*=2;
@@ -426,7 +490,7 @@ function fire(L,p,c,a){
  for(let k=0;k<n;k++){const aa=a+(n>1?(k-2)*.16:0)+(Math.random()-.5)*(n>1?.06:.03);
   L.pr.push({x:p.x,y:p.y,vx:Math.cos(aa)*sp,vy:Math.sin(aa)*sp,d,own:p.id,life:D?1.2:n>1?.55:1.1,r:D?9:R?4:5,pierce:R||D?99:0,hit:new Set(),bm:D,col:D?'#fbbf24':R?'#e2e8f0':n>1?'#fb923c':sl?'#7dd3fc':'#38bdf8',pl:1,sl})}
 }
-function eshot(L,e,a,d,s){L.pr.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,d,life:2.5,r:6,col:'#ef4444',pl:0})}
+function eshot(L,e,a,d,s){if(L.mf&&L.mf.bullet)s*=1.35;L.pr.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,d,life:2.5,r:6,col:'#ef4444',pl:0})}
 // Habilidades data-driven: blink, line, chain, turret, aoe(+slow/burn/pull/taunt), heal, shield, buff
 // ---- Poderes con personalidad: stun, empuje, zonas persistentes y eventos programados ----
 const fxT=(L,x,y,t,c)=>L.fx.push(['t',Math.round(x),Math.round(y),t,c||'#fff']);
@@ -566,12 +630,12 @@ function startWaves(L){
  L.ti=tierOf(1);L.lp=0;
  let i=0;for(const p of L.players.values()){p.x=C+(i++-(L.players.size-1)/2)*40;p.y=CY-120;p.alive=true;p.hp=p.mhp;p.eu=p.S.meu;p.skip=0;p.in={};p.shop=stock(L);sync(p)}
  bc(L,L.fm={t:'floor',mode:'waves',waves:1,grid:Array.from(g).join(''),W:ANW,H:AN,TS,fl:1,ti:L.ti,lp:0,forge:L.forge,vend:L.vend,portal:L.portal,sp:SPAWN,ring:230});
- bc(L,{t:'toast',text:'INFINITE WAVES: survive. First wave in 6s.'});
+ bc(L,{t:'toast',text:`INFINITE WAVES [${DIFFS[dfI(L)][0].toUpperCase()}]: survive. First wave in 6s.`});
 }
 function startWave(L){
  const w=L.wv,np=L.players.size;w.n++;L.floor=w.n;L.ti=tierOf(w.n);L.lp=Math.floor((w.n-1)/45);
- w.st='fight';w.tot=Math.min(160,Math.round((10+w.n*4)*(1+.35*(np-1))));w.q=w.tot;w.k=0;w.bs=0;w.sp=.5;
- w.cap=Math.min(48,8+w.n*2+np*2);w.int=Math.max(.35,1.2-w.n*.04);w.boss=w.n%5===0?'b':'m';if(w.boss==='b'){const o=BK.filter(k=>k!==L.lastBk);w.bk=L.lastBk=o[Math.floor(Math.random()*o.length)]}else w.bk=BK[0]; // jefe aleatorio, nunca repite el anterior
+ w.st='fight';w.tot=Math.round(Math.min(160,Math.round((10+w.n*4)*(1+.35*(np-1))))*dfO(L).cn);w.q=w.tot;w.k=0;w.bs=0;w.sp=.5;
+ w.cap=Math.round(Math.min(48,8+w.n*2+np*2)*Math.min(1.5,dfO(L).cn));w.int=Math.max(.35,1.2-w.n*.04)/dfO(L).cn;w.boss=w.n%5===0?'b':'m';if(w.boss==='b'){const o=BK.filter(k=>k!==L.lastBk);w.bk=L.lastBk=o[Math.floor(Math.random()*o.length)]}else w.bk=BK[0]; // jefe aleatorio, nunca repite el anterior
  for(const p of L.players.values())p.skip=0;
  bc(L,{t:'wave',n:w.n,ti:L.ti,lp:L.lp,boss:w.boss,tot:w.tot});
 }
@@ -588,17 +652,18 @@ function waveTick(L){
  w.k=w.tot-w.q-reg;w.sp-=DT; // bajas = total - pendientes - vivos (cuenta tambien las explosiones de Battery Buffer)
  if(w.q>0&&reg<w.cap&&w.sp<=0){
   const n=Math.min(w.q,1+(w.n>6)+(w.n>14)+(w.n>25)),ps=Math.min(.35,.18+w.n*.01),px=w.n<3?0:Math.min(.18,.06+w.n*.006);
-  for(let i=0;i<n;i++){const r=Math.random(),pk=Math.min(.16,.07+w.n*.01),ph=w.n>=2?Math.min(.09,.04+w.n*.006):0,pv=w.n>=3?Math.min(.08,.03+w.n*.005):0;let q=px;const el=Math.random()<(w.n>=3?Math.min(.08,.02+w.n*.004):0);spawnE(L,r<px?'x':r<(q+=ps)?'s':r<(q+=pk)?'k':r<(q+=ph)?'h':r<(q+=pv)?'v':'c',el)}
+  for(let i=0;i<n;i++){const r=Math.random(),pk=Math.min(.16,.07+w.n*.01),ph=w.n>=2?Math.min(.09,.04+w.n*.006):0,pv=w.n>=3?Math.min(.08,.03+w.n*.005):0;let q=px;const el=Math.random()<((w.n>=3?Math.min(.08,.02+w.n*.004):0)+(L.mf&&L.mf.elite?.1:0));spawnE(L,r<px?'x':r<(q+=ps)?'s':r<(q+=pk)?'k':r<(q+=ph)?'h':r<(q+=pv)?'v':'c',el)}
   w.q-=n;w.sp=w.int}
  if(!w.bs&&w.k>=Math.ceil(w.tot*.8)){ // al 80% de bajas aparece el (mini) jefe
   w.bs=1;const EL_=['m','k','h','v','s','x'],ELN={m:'Piston',k:'Rammer',h:'Mender',v:'Summoner',s:'Dynamo Hatch',x:'Battery Buffer'},vt=w.boss==='b'?'b':EL_[Math.floor(Math.random()*EL_.length)];
   if(vt==='b'||vt==='m')spawnE(L,vt,0,0,w.bk);else spawnE(L,vt,1,1);
+  if(L.mf&&L.mf.escort)for(let k=0;k<(vt==='b'?2:1);k++)spawnE(L,EL_[Math.floor(Math.random()*EL_.length)],1,1);
   bc(L,{t:'toast',text:vt==='b'?`WARNING: ${BN[w.bk].toUpperCase()} (BOSS) incoming!`:`WARNING: Elite ${ELN[vt]} (mini-boss) incoming!`});L.fx.push(['q'])}
  else if(w.bs&&!w.q&&!L.en.length)endWave(L);
 }
 function endWave(L){
- const w=L.wv,bonus=Math.ceil((10+L.ti*3)*(1+w.n*.15)),C=ANW*TS/2,CY=AN*TS/2;let i=0;
- w.st='break';w.t=20;L.pr=[];L.qk=[];L.hz=[];
+ const w=L.wv,bonus=Math.ceil((10+L.ti*3)*(1+w.n*.15)*dfO(L).rw),C=ANW*TS/2,CY=AN*TS/2;let i=0;
+ w.st='break';w.t=L.mf&&L.mf.rush?8:20;L.pr=[];L.qk=[];L.hz=[];
  L.ti=tierOf(w.n+1);L.lp=Math.floor(w.n/45); // el siguiente tier ya aplica al Vendor
  for(const p of L.players.values()){
   if(!p.alive){p.alive=true;p.hp=p.mhp*.5;p.x=C+(i-(L.players.size-1)/2)*40;p.y=CY-120}else p.hp=Math.min(p.mhp,p.hp+p.mhp*.35);
@@ -614,9 +679,9 @@ function tick(L){
  L.t++;const ps=[...L.players.values()];
  for(const p of ps){if(!p.alive)continue;const i=p.in,c=CL[p.cls];
   const mx=(i.r?1:0)-(i.l?1:0),my=(i.d?1:0)-(i.u?1:0),m=Math.hypot(mx,my);
-  if(m){const s=(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*DT/m;mv(L,p,mx*s,my*s,13)}
-  p.cd-=DT;p.qcd-=DT;p.rcd-=DT;p.ov-=DT;if(p.cb>0)p.cb-=DT;if(p.fr>0){p.fr-=DT;p.qcd-=DT}if(p.pyT>0)p.pyT-=DT;p.eu=Math.min(p.S.meu,p.eu+(8+p.S.eu)*DT);if(p.sh>0){p.shT-=DT;if(p.shT<=0)p.sh=0}
-  p.hp=Math.min(p.mhp,p.hp+(.4+p.S.df*.02+p.S.rg)*DT);
+  if(m){const s=(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*(L.mf?(L.mf.heavy?.85:1)*(L.mf.turbo?1.25:1):1)*DT/m;mv(L,p,mx*s,my*s,13)}
+  const CD=L.mf?(L.mf.over?.7:1)*(L.mf.turbo?1.25:1):1;p.cd-=DT*(L.mf&&L.mf.turbo?1.25:1);p.qcd-=DT*CD;p.rcd-=DT*CD;p.ov-=DT;if(p.cb>0)p.cb-=DT;if(p.fr>0){p.fr-=DT;p.qcd-=DT}if(p.pyT>0)p.pyT-=DT;p.eu=Math.min(p.S.meu,p.eu+(8+p.S.eu)*DT*(L.mf?(L.mf.brown?.5:1)*(L.mf.charge?2:1):1));if(p.sh>0){p.shT-=DT;if(p.shT<=0)p.sh=0}
+  p.hp=Math.min(p.mhp,p.hp+(.4+p.S.df*.02+p.S.rg)*DT*(L.mf&&L.mf.noreg?0:1));
   if(i.f&&p.cd<=0)fire(L,p,c,i.a||0)}
  const alive=ps.filter(p=>p.alive);
  for(const d of L.dr){d.life-=DT;for(const p of alive)if(p.alive&&p.inv.length<p.cap&&near(p,d,30)){p.inv.push(d.it);d.life=0;send(p,{t:'toast',text:'Loot: '+nm(d.it)});sync(p);break}}
@@ -634,7 +699,7 @@ function tick(L){
   if(b.pl){for(const e of L.en)if(!e.dead&&!b.hit.has(e.id)&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+b.r){b.hit.add(e.id);if(b.sl)e.sl=b.sl;hitE(L,e,b.d,L.players.get(b.own));if(b.pierce--<=0){b.life=0;break}}}
   else for(const p of alive)if(p.alive&&Math.hypot(p.x-b.x,p.y-b.y)<14+b.r){hurtP(L,p,b.d);b.life=0;break}}
  L.pr=L.pr.filter(b=>b.life>0);
- for(const e of L.en){if(e.dead)continue;
+ for(const e of L.en){if(e.dead)continue;if(L.mf&&L.mf.regen&&e.hp<e.mhp)e.hp=Math.min(e.mhp,e.hp+e.mhp*.02*DT);
   if(e.bu>0){e.bu-=DT;e.bt=(e.bt||0)+DT;if(e.bt>=.5){e.bt=0;hitE(L,e,e.bd*.5,e.bo);if(e.dead)continue}}
   let t=null,bd=1e9;const tg=e.tt>0&&L.players.get(e.tg);
   if(tg&&tg.alive){t=tg;bd=Math.hypot(tg.x-e.x,tg.y-e.y)}
@@ -659,7 +724,7 @@ function tick(L){
     if(e.cd<=0){e.cd=2;const o=rnd(0,6);for(let k=0;k<12;k++)eshot(L,e,o+k*Math.PI/6,e.dmg*.6,230);for(const s of[-.2,0,.2])eshot(L,e,a+s,e.dmg,330)}
     if(e.qt<=0){e.qt=6;L.qk.push({x:e.x,y:e.y,r:0,v:260,max:560,d:e.dmg*1.3,g:rnd(-Math.PI,Math.PI),h:new Set()});L.fx.push(['q'])}}}}
  L.en=L.en.filter(e=>!e.dead);
- zoneTick(L);hzTick(L);evTick(L);
+ zoneTick(L);hzTick(L);evTick(L);stormTick(L);
  if(L.mode==='waves')waveTick(L);
  if(L.t%2===0){
   bc(L,{t:'s',pt:L.portal.on?1:0,fx:L.fx,wv:L.mode==='waves'?[L.wv.n,L.wv.st==='break'?1:0,L.wv.k,L.wv.tot,Math.ceil(Math.max(0,L.wv.t)),L.wv.bs,Math.ceil(L.wv.tot*.8)]:0,
@@ -674,7 +739,7 @@ function tick(L){
    u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k,isp(d.it)]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life),k.f|0]),ss:(L.ss||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life)])});
   L.fx=[]}
  const conn=ps.filter(p=>!p.dc);if(conn.length&&!conn.some(p=>p.alive)){L.state='over';
-  bc(L,{t:'over',mode:L.mode,fl:L.mode==='waves'?L.wv.n:L.floor,ti:L.ti,tm:Math.round(L.t/30),st:ps.map(p=>({name:p.name,kills:p.kills,lvl:p.lvl,tier:p.eqw.t,dmg:Math.round(p.dd||0),tk:Math.round(p.tk||0)}))});
+  bc(L,{t:'over',mode:L.mode,df:L.mode==='waves'?dfI(L):null,bk:L.bossK|0,mods:L.mods||[],mw:+(L.mrw||1).toFixed(2),fl:L.mode==='waves'?L.wv.n:L.floor,ti:L.ti,tm:Math.round(L.t/30),st:ps.map(p=>({id:p.id,name:p.name,kills:p.kills,lvl:p.lvl,tier:p.eqw.t,dmg:Math.round(p.dd||0),tk:Math.round(p.tk||0)}))});
   setTimeout(()=>{if(!lobbies.has(L.id))return;L.state='lobby';for(const p of [...L.players.values()])if(p.dc)dropP(L,p);for(const p of L.players.values())p.ready=false;pushLobby(L)},7000)}
 }
 setInterval(()=>{for(const L of lobbies.values())if(L.state==='active')try{tick(L)}catch(e){console.error(e)}},1000/30);

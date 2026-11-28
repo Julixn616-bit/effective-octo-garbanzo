@@ -166,6 +166,7 @@ input:focus,select:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3p
    <div class="pn" style="margin-bottom:12px"><h2>PILOT CALLSIGN</h2><p class="hint">Your squad sees this name in the lobby and in chat.</p><input id="nm" maxlength="14"></div>
    <div class="pn" style="margin-bottom:12px"><h2>HOST NEW EXPEDITION</h2><p class="hint">Create a lobby, then send the code or invite link to your squad.</p><input id="ln" value="Ampere Expedition" maxlength="24"><button class="b p" id="mk" style="width:100%">CREATE LOBBY</button></div>
    <div class="pn"><h2>JOIN BY CODE</h2><div style="display:flex;gap:8px"><input id="jc" maxlength="6" placeholder="Enter the 6-character code" style="margin:0" autocomplete="off" spellcheck="false"><button class="b p" id="jn">JOIN</button></div></div>
+   <div class="pn" id="pf" style="margin-top:12px"></div>
   </div>
   <div class="pn" id="lw"><h2><span class="live">LIVE LOBBIES</span><span class="bd o" id="lc" style="margin:0">0</span></h2><div id="ll"></div></div>
  </div>
@@ -182,6 +183,8 @@ input:focus,select:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3p
   <div class="pn"><h2>EXPEDITION <span class="mu">CONTROLS</span></h2>
    <button class="b" id="rd" style="width:100%;margin-bottom:8px">READY</button>
    <div class="pn" style="margin-bottom:8px;padding:8px"><h2>GAME MODE <span class="mu">HOST CHOOSES</span></h2><div id="md" style="display:flex;gap:6px"><button class="b" data-m="tower" style="flex:1">TOWER ASCENT</button><button class="b" data-m="waves" style="flex:1">INFINITE WAVES</button></div><div id="mdd" class="mu" style="margin-top:8px;line-height:1.5;font-size:11px"></div></div>
+   <div class="pn" id="dfp" style="margin-bottom:8px;padding:8px;display:none"><h2>DIFFICULTY <span class="mu">HOST CHOOSES</span></h2><div id="dfb" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px"></div><div id="dfd" class="mu" style="margin-top:8px;line-height:1.5;font-size:11px"></div></div>
+   <div class="pn" id="mdp" style="margin-bottom:8px;padding:8px"><h2>MODIFIERS <span class="mu" id="mdc">HOST CHOOSES</span></h2><div style="display:flex;gap:6px;margin-bottom:2px"><button class="b" id="mdr" style="flex:1;font-size:11px">RANDOM 3</button><button class="b" id="mdx" style="flex:1;font-size:11px">CLEAR</button></div><div id="mdl" style="max-height:300px;overflow:auto;padding-right:4px"></div><div id="mds" class="mu" style="margin-top:8px;line-height:1.5;font-size:11px"></div></div>
    <button class="b p" id="go" style="width:100%;height:72px;margin:6px 0 12px">LAUNCH EXPEDITION</button>
    <div class="mu" style="line-height:1.7"><span id="kh"></span><br>Level up to earn CIRC and upgrade skills. Mobs drop gear: pick it up, equip it with I, overclock it at the Forge, buy and sell at the ME Vendor. Bosses open the Stargate.</div></div>
  </div></div>
@@ -202,6 +205,7 @@ input:focus,select:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3p
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CC={vanguard:'#d97706',technomancer:'#38bdf8',marksman:'#e2e8f0',pyromancer:'#f97316'};
+const DFC=[['ROOKIE','#86efac',.7,.6,.8,.8],['NORMAL','#38bdf8',1,1,1,1],['VETERAN','#facc15',1.3,1.2,1.15,1.2],['EXPERT','#fb923c',1.7,1.45,1.3,1.45],['ELITE','#f43f5e',2.2,1.8,1.5,1.8],['NIGHTMARE','#d946ef',3,2.3,1.75,2.3],['APOCALYPSE','#f8fafc',4,3,2,3]]; // [nombre,color,vida,dano,cantidad,recompensa] -- debe coincidir con DIFFS del server
 let ws,me,TIERS=[],CL={},lob=null,fl=null,snap=null,snapAt=0,mapC=null,cls='vanguard',inGame=false,myAim=0,dt=.016,last=0;
 let name=localStorage.nm||('Eng'+(100+Math.random()*900|0));
 const keys={},ms={x:0,y:0,f:0},sm=new Map(),fxs=[],cam={x:0,y:0},cv=$('#cv'),c=cv.getContext('2d');
@@ -216,7 +220,7 @@ $('#mk').onclick=async()=>{const r=await(await fetch('/api/create?name='+encodeU
 $('#jn').onclick=()=>join($('#jc').value.trim().toUpperCase());
 $('#ll').onclick=e=>{const b=e.target.closest('[data-j]');if(b)join(b.dataset.j)};
 async function poll(){if(!$('#menu').classList.contains('on'))return;try{const L=await(await fetch('/api/lobbies')).json();$('#lc').textContent=L.length;
- $('#ll').innerHTML=L.length?L.map(l=>{const open=l.state==='lobby',ok=open&&l.n<4,md=l.mode==='waves'?'Infinite waves':'Tower ascent',stt=open?(l.n<4?'Recruiting':'Squad full'):(l.mode==='waves'?'Wave ':'Floor ')+l.floor;
+ $('#ll').innerHTML=L.length?L.map(l=>{const open=l.state==='lobby',ok=open&&l.n<4,md=(l.mode==='waves'?'Infinite waves \u00b7 '+DFC[l.dif==null?1:l.dif][0]:'Tower ascent')+(l.mods&&l.mods.length?' \u00b7 '+l.mods.length+' mod'+(l.mods.length>1?'s':''):''),stt=open?(l.n<4?'Recruiting':'Squad full'):(l.mode==='waves'?'Wave ':'Floor ')+l.floor;
   return`<div class="lrow${ok?'':' off'}"><div><div class="lname"><b>${esc(l.name)}</b><span class="bd o">${l.id}</span></div><div class="lmeta"><span class="lmode">${md}</span><span class="lst${ok?' go':''}">${stt}</span><span class="pips">${'<i class="on"></i>'.repeat(l.n)+'<i></i>'.repeat(Math.max(0,4-l.n))}</span><span>${l.n}/4</span></div></div><button class="b ${ok?'p':''}" data-j="${l.id}" ${ok?'':'disabled'}>${ok?'JOIN':open?'FULL':'IN PROGRESS'}</button></div>`}).join(''):'<div class="lempty"><b>No open lobbies</b>Create one on the left and share the code with your squad.</div>'}catch(e){}}
 setInterval(poll,3000);poll();
 // ---- Reconexion: la sesion (lobby + id + token) se guarda en sessionStorage; si se cae el socket se reintenta solo ----
@@ -245,7 +249,7 @@ function msg(ev){const m=JSON.parse(ev.data);
  else if(m.t==='floor'){fl=m;mapC=buildMap(m);sm.clear();fxs.length=0;inGame=true;show('game');if(!m.rc)toast(`Floor ${m.fl}: ${TIERS[m.ti][0]} ${TIERS[m.ti][2]}`)}
  else if(m.t==='s'){snap=m;snapAt=performance.now();onSnap()}
  else if(m.t==='toast')toast(m.text);
- else if(m.t==='over'){$('#ov').classList.remove('hide');const T=k=>m.st.reduce((a,s)=>a+(s[k]||0),0),mi=Math.floor((m.tm||0)/60),se=(m.tm||0)%60;$('#ob').innerHTML=`<div class="ovh"><b>${m.mode==='waves'?'WAVE':'FLOOR'} ${m.fl}</b><span>${TIERS[m.ti][0]} ${TIERS[m.ti][2]||''}</span></div><div class="ovs"><div><small>TIME</small><b>${mi}:${String(se).padStart(2,'0')}</b></div><div><small>KILLS</small><b>${T('kills')}</b></div><div><small>DAMAGE DEALT</small><b>${T('dmg')}</b></div><div><small>DAMAGE TAKEN</small><b>${T('tk')}</b></div></div>`+m.st.slice().sort((x,y)=>(y.dmg||0)-(x.dmg||0)).map((s,i)=>{const top=i===0&&m.st.length>1;return`<div class="ovr${top?' top':''}"><span class="n">${esc(s.name)}${top?'<i>MVP</i>':''}</span><span>LV${s.lvl} <span class="bd" style="color:${TIERS[s.tier][1]};border-color:${TIERS[s.tier][1]}">${TIERS[s.tier][0]}</span></span><span>${s.kills} kills</span><span>${s.dmg||0} dealt</span><span>${s.tk||0} taken</span></div>`}).join('')+'<p class="mu ovf">Returning to the lobby...</p>'}}
+ else if(m.t==='over'){$('#ov').classList.remove('hide');const T=k=>m.st.reduce((a,s)=>a+(s[k]||0),0),mi=Math.floor((m.tm||0)/60),se=(m.tm||0)%60;$('#ob').innerHTML=`<div class="ovh"><b>${m.mode==='waves'?'WAVE':'FLOOR'} ${m.fl}</b><span>${TIERS[m.ti][0]} ${TIERS[m.ti][2]||''}</span></div><div class="ovs"><div><small>TIME</small><b>${mi}:${String(se).padStart(2,'0')}</b></div><div><small>KILLS</small><b>${T('kills')}</b></div><div><small>DAMAGE DEALT</small><b>${T('dmg')}</b></div><div><small>DAMAGE TAKEN</small><b>${T('tk')}</b></div></div>`+m.st.slice().sort((x,y)=>(y.dmg||0)-(x.dmg||0)).map((s,i)=>{const top=i===0&&m.st.length>1;return`<div class="ovr${top?' top':''}"><span class="n">${esc(s.name)}${top?'<i>MVP</i>':''}</span><span>LV${s.lvl} <span class="bd" style="color:${TIERS[s.tier][1]};border-color:${TIERS[s.tier][1]}">${TIERS[s.tier][0]}</span></span><span>${s.kills} kills</span><span>${s.dmg||0} dealt</span><span>${s.tk||0} taken</span></div>`}).join('')+'<p class="mu ovf">Returning to the lobby...</p>';try{recordRun(m)}catch(e){}}}
 
 // ---- Lobby ----
 function renderLobby(){const L=lob;$('#lt').textContent=L.name;$('#lcode').textContent=L.id;$('#lsq').textContent='SQUAD '+L.n+'/4 | '+L.players.filter(p=>p.ready).length+' READY';
@@ -593,6 +597,105 @@ const _rl3=renderLobby;renderLobby=function(){_rl3();const md=lob.mode||'tower',
  document.querySelectorAll('#md [data-m]').forEach(b=>{b.classList.toggle('p',b.dataset.m===md);b.disabled=!host&&b.dataset.m!==md});
  $('#mdd').textContent=md==='waves'?'Square arena. Endless waves with escalating tiers (every 3 waves). A mini-boss appears at 80% of kills, a full boss every 5th wave. Upgrade at the Forge & Vendor between waves.':'Climb 15 tiers floor by floor. Defeat each boss to open the Stargate.'};
 $('#md').onclick=e=>{const b=e.target.closest('[data-m]');if(b&&lob&&lob.host===me)sd({t:'mode',v:b.dataset.m})};
+</script>
+
+<style>
+#pf summary{cursor:pointer;color:var(--cy);margin:8px 0 6px;letter-spacing:.08em;font-size:12px}
+#pf .row{font-size:12px}#pf .ovs{margin:10px 0 6px}
+#dfb .b{white-space:nowrap}
+.pfb{margin:10px 0;text-align:center;border-left-color:#facc15}
+</style>
+<script>
+// ---- Progresion entre partidas (se guarda en localStorage de este navegador) ----
+const PFK='prof2',RANKS=['Apprentice','Technician','Engineer','Senior Engineer','Architect','Master','Grandmaster','Legend'];
+const pfNew=()=>({runs:0,kills:0,time:0,dmg:0,bosses:0,xp:0,rec:{},ach:{}});
+function pfLoad(){try{return Object.assign(pfNew(),JSON.parse(localStorage[PFK]||'{}'))}catch(e){return pfNew()}}
+function pfSave(p){try{localStorage[PFK]=JSON.stringify(p)}catch(e){}}
+const pfLvl=p=>1+Math.floor(Math.sqrt((p.xp||0)/120)),rankOf=l=>RANKS[Math.min(RANKS.length-1,Math.floor((l-1)/3))];
+const fmtT=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),fmtH=s=>Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m';
+const ACH=[
+ ['first','First Spark','Finish your first expedition.',(c,p)=>p.runs>=1],
+ ['w10','Wave Rider','Reach wave 10 in Infinite Waves.',c=>c.w&&c.fl>=10],
+ ['w25','Storm Chaser','Reach wave 25 in Infinite Waves.',c=>c.w&&c.fl>=25],
+ ['w50','Unstoppable','Reach wave 50 in Infinite Waves.',c=>c.w&&c.fl>=50],
+ ['f5','Tower Climber','Reach floor 5 in Tower Ascent.',c=>!c.w&&c.fl>=5],
+ ['f10','Skyscraper','Reach floor 10 in Tower Ascent.',c=>!c.w&&c.fl>=10],
+ ['hard','Under Pressure','Reach wave 10 on Expert or harder.',c=>c.w&&c.dif>=3&&c.fl>=10],
+ ['apoc','Apocalypse Survivor','Reach wave 15 on Apocalypse.',c=>c.w&&c.dif===6&&c.fl>=15],
+ ['allw','Well Rounded','Reach wave 10 on all 7 difficulties.',(c,p)=>DFC.every((_,i)=>((p.rec['w'+i]||{}).fl||0)>=10)],
+ ['boss','Boss Hunter','Down 10 bosses in total.',(c,p)=>p.bosses>=10],
+ ['k1k','Scrap Heap','Get 1,000 total kills.',(c,p)=>p.kills>=1000],
+ ['k10k','Extinction Event','Get 10,000 total kills.',(c,p)=>p.kills>=10000],
+ ['squad','Full Squad','Reach wave/floor 10 in a 4-player squad.',c=>c.n===4&&c.fl>=10],
+ ['tier','Forged in Steel','End a run with an IV tier weapon or better.',c=>c.tier>=5],
+ ['mara','Marathon','Survive 30 minutes in a single run.',c=>c.tm>=1800],
+ ['mod3','Chaos Theory','Reach wave/floor 10 with 3 or more modifiers.',c=>c.mods>=3&&c.fl>=10],
+ ['mod5','Masochist','Reach wave/floor 10 with 5 modifiers.',c=>c.mods>=5&&c.fl>=10]];
+function recordRun(m){
+ if(m._rec)return;m._rec=1;
+ const mine=(m.st||[]).find(s=>s.id===me);if(!mine)return;
+ const p=pfLoad(),w=m.mode==='waves',dif=w?(m.df==null?1:m.df):-1,key=w?'w'+dif:'t',old=p.rec[key],
+  c={w,dif,fl:m.fl|0,tm:m.tm|0,kills:mine.kills|0,bosses:m.bk|0,tier:mine.tier|0,n:(m.st||[]).length,mods:(m.mods||[]).length},
+  newRec=!old||c.fl>old.fl,mult=(w?DFC[dif][5]:1)*(m.mw||1),gain=Math.round((c.fl*10+c.kills+c.bosses*40)*mult),l0=pfLvl(p);
+ p.runs++;p.kills+=c.kills;p.time+=c.tm;p.dmg+=mine.dmg|0;p.bosses+=c.bosses;p.xp+=gain;
+ if(newRec)p.rec[key]={fl:c.fl,tm:c.tm,kills:c.kills};
+ const got=[];for(const[id,nm,ds,fn]of ACH)if(!p.ach[id]&&fn(c,p)){p.ach[id]=Date.now();got.push(nm)}
+ pfSave(p);renderProf();
+ const l1=pfLvl(p),prev=old?old.fl:0,
+  html=`<div class="pn pfb">${newRec?`<b style="color:#facc15">NEW PERSONAL RECORD!</b> ${w?'Wave':'Floor'} ${c.fl}${prev?` (previous: ${prev})`:''}<br>`:`<span class="mu">Personal best: ${w?'Wave':'Floor'} ${old.fl}</span><br>`}`+
+  `<b style="color:var(--or)">+${gain} PROFILE XP</b>${l1>l0?` &middot; <b style="color:#4ade80">LEVEL UP: ${l1} (${rankOf(l1)})</b>`:''}`+
+  (got.length?`<br>Achievement${got.length>1?'s':''} unlocked: <b>${got.map(esc).join(', ')}</b>`:'')+`</div>`,
+  a=$('#ob .ovs');if(a)a.insertAdjacentHTML('afterend',html)}
+function renderProf(){
+ const el=$('#pf');if(!el)return;
+ const p=pfLoad(),l=pfLvl(p),lo=120*(l-1)*(l-1),hi=120*l*l,pc=Math.max(0,Math.min(100,Math.round((p.xp-lo)/(hi-lo)*100))),nA=Object.keys(p.ach).length,
+  rl=(k,nm,col,fl)=>{const r=p.rec[k];return`<div class="row"><span style="color:${col}">${nm}</span><span class="mu">${r?`${fl} ${r.fl} &middot; ${fmtT(r.tm)} &middot; ${r.kills} kills`:'&mdash;'}</span></div>`};
+ el.innerHTML=`<h2>PILOT PROFILE <span class="bd o">LV ${l}</span></h2><div class="mu" style="margin-bottom:6px">${rankOf(l)} &middot; ${p.xp-lo}/${hi-lo} XP to next level</div>`+
+  `<div style="height:6px;background:#0a0e15;border:1px solid var(--ln)"><div style="height:100%;width:${pc}%;background:var(--or)"></div></div>`+
+  `<div class="ovs"><div><small>RUNS</small><b>${p.runs}</b></div><div><small>KILLS</small><b>${p.kills}</b></div><div><small>PLAYTIME</small><b>${fmtH(p.time)}</b></div><div><small>BOSSES</small><b>${p.bosses}</b></div></div>`+
+  `<details><summary>PERSONAL RECORDS</summary>${rl('t','Tower Ascent','var(--tx)','Floor')}${DFC.map((d,i)=>rl('w'+i,'Waves &middot; '+d[0],d[1],'Wave')).join('')}</details>`+
+  `<details><summary>ACHIEVEMENTS ${nA}/${ACH.length}</summary>${ACH.map(a=>{const g=p.ach[a[0]];return`<div class="row" style="opacity:${g?1:.45}"><span><b>${a[1]}</b><br><small class="mu">${a[2]}</small></span><span>${g?'&#10004;':'&#128274;'}</span></div>`}).join('')}</details>`}
+renderProf();
+
+// ---- Dificultad (solo modo waves, la elige el host en el lobby) ----
+function renderDif(){
+ const P=$('#dfp');if(!P||!lob)return;
+ const w=(lob.mode||'tower')==='waves';P.style.display=w?'':'none';if(!w)return;
+ const d=lob.dif==null?1:lob.dif,host=lob.host===me,D=DFC[d],r=pfLoad().rec['w'+d];
+ $('#dfb').innerHTML=DFC.map((x,i)=>`<button class="b${i===d?' p':''}" data-d="${i}" style="font-size:10px;padding:7px 2px;border-color:${x[1]};${i===d?'':'color:'+x[1]}" ${host||i===d?'':'disabled'}>${x[0]}</button>`).join('');
+ $('#dfd').innerHTML=`<b style="color:${D[1]}">${D[0]}</b> &mdash; Enemy HP &times;${D[2]} &middot; Enemy damage &times;${D[3]} &middot; Enemy count &times;${D[4]} &middot; Scrap &amp; XP &times;${D[5]}`+(r?`<br>Your best on this difficulty: wave ${r.fl}`:'')}
+$('#dfb').onclick=e=>{const b=e.target.closest('[data-d]');if(b&&!b.disabled&&lob&&lob.host===me)sd({t:'dif',v:+b.dataset.d})};
+const _rl4=renderLobby;renderLobby=function(){_rl4();renderDif()};
+</script>
+
+<script>
+// ---- Modificadores de run (la lista viene del server: /api/mods) ----
+let MODS=[];
+const MG={foe:['ENEMIES','#ef4444'],you:['HANDICAPS','#fb923c'],help:['BOOSTS','#4ade80'],wild:['WILD','#38bdf8']},MAXM=5;
+fetch('/api/mods').then(r=>r.json()).then(m=>{MODS=m;_mk='';if(lob)renderMods()}).catch(()=>{});
+const modRw=a=>Math.max(.5,Math.min(4,a.reduce((x,i)=>x*((MODS.find(m=>m[0]===i)||[0,0,0,1])[3]),1)));
+function renderMods(){
+ const P=$('#mdp');if(!P||!lob||!MODS.length)return;
+ const wv=(lob.mode||'tower')==='waves',act=lob.mods||[],host=lob.host===me;
+ let h='';
+ for(const g in MG){
+  h+=`<div class="mu" style="margin:8px 0 4px;font-size:10px;letter-spacing:.1em;color:${MG[g][1]}">${MG[g][0]}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">`+
+   MODS.filter(m=>m[4]===g).map(m=>{const on=act.includes(m[0]),off=m[5]&&!wv;
+    return`<button class="b${on?' p':''}" data-k="${m[0]}" title="${esc(m[2])}" style="font-size:11px;padding:6px 4px;border-color:${MG[g][1]};${on?'':'color:'+MG[g][1]}" ${(!host||off)?'disabled':''}>${esc(m[1])}${m[5]?' <small>(W)</small>':''}</button>`}).join('')+'</div>'}
+ const sc=$('#mdl').scrollTop;$('#mdl').innerHTML=h;$('#mdl').scrollTop=sc;
+ $('#mdc').textContent=act.length+'/'+MAXM+' \u00b7 reward \u00d7'+modRw(act).toFixed(2);
+ $('#mds').innerHTML=act.length?act.map(i=>{const m=MODS.find(x=>x[0]===i);return m?`<div><b style="color:${MG[m[4]][1]}">${esc(m[1])}</b> &mdash; ${esc(m[2])}</div>`:''}).join(''):
+  'No modifiers. Pick up to '+MAXM+' or roll random ones. Harder modifiers raise scrap/XP rewards, boosts lower them. (W) = Infinite Waves only.'}
+$('#mdl').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&!b.disabled&&lob&&lob.host===me)sd({t:'mod',v:b.dataset.k})};
+$('#mdr').onclick=()=>{if(lob&&lob.host===me)sd({t:'modr',v:3})};
+$('#mdx').onclick=()=>{if(lob&&lob.host===me)sd({t:'modc'})};
+const _rl5=renderLobby;renderLobby=function(){_rl5();renderMods()};
+// lista de modificadores activos durante la partida
+$('#game').insertAdjacentHTML('beforeend','<div id="mdh" class="hud" style="right:12px;top:92px;text-align:right;pointer-events:none;font-size:11px;line-height:1.5;text-shadow:0 1px 2px #000"></div>');
+let _mk='';
+function hudMods(){const el=$('#mdh');if(!el||!lob)return;const a=lob.mods||[],k=a.join(',');if(k===_mk)return;_mk=k;
+ el.innerHTML=a.map(i=>{const m=MODS.find(x=>x[0]===i);return m?`<div style="color:${MG[m[4]][1]}">&#9670; ${esc(m[1])}</div>`:''}).join('')}
+const _osM=onSnap;onSnap=function(){_osM();hudMods()};
 </script>
 <script>
 // ===== v7: zonas persistentes, aturdimiento y textos de poder =====
