@@ -320,6 +320,8 @@ const BOSS_HIT_CAP=.12,MINI_HIT_CAP=.3; // un solo golpe no puede sacar mas de e
 const NEWEN={k:{hp:55,dmg:14,spd:80,r:13},h:{hp:32,dmg:0,spd:68,r:12},v:{hp:75,dmg:0,spd:55,r:15}}; // k=Rammer (carga), h=Mender (cura), v=Summoner (invoca)
 const mkEn0=(L,ty,pos)=>{const DF=dfO(L),N=NEWEN[ty],W_=L.mode==='waves',B=ty==='b',M=ty==='m',sc=(1+L.ti*.55)*(1+L.lp*2)*(W_?1+((L.wv.n-1)%3)*.18:1),co=W_&&(B||M)?1+.6*(L.players.size-1):1,bh=B?(W_?BOSS_HP+L.ti*BOSS_HP_T:BOSS_HP_TW):M?MINI_HP:1,bd=B?(W_?BOSS_DMG+L.ti*BOSS_DMG_T:BOSS_DMG_TW):1,hp=Math.round((N?N.hp:B?700:M?260:ty==='s'?24:ty==='x'?20:40)*sc*co*bh*DF.hp);return{id:++L.eid,ty,x:pos.x,y:pos.y,hp,mhp:hp,dmg:(N?N.dmg:B?16:M?14:ty==='s'?8:ty==='x'?30:10)*sc*.9*bd*DF.dm,spd:N?N.spd+L.ti*1.5:B?70:M?85:ty==='s'?75:ty==='x'?120:90+L.ti*2,r:N?N.r:B?30:M?20:13,cd:rnd(0,1.5),cc:0,sk:rnd(1,3),wu:0,qt:4,sl:0,bu:0,tt:0}};
 const mkEn=(L,ty,pos)=>{const e=mkEn0(L,ty,pos),f=L.mf; // aplica los modificadores de run a cada enemigo nuevo
+ if(ty==='c'){e.ro=Math.random()<.4?'f':'c';e.fs=Math.random()<.5?1:-1} // Piston: 'c' persigue directo, 'f' flanquea (va por el costado/espalda y recien ahi ataca)
+ else if(ty==='s'){const r=Math.random();e.ro=r<.35?'n':r<.7?'k':'s';e.fs=Math.random()<.5?1:-1} // Dynamo Hatch: 'n' francotirador (lejos), 'k' escaramuzador (orbita), 's' clasico
  if(f){const bo=ty==='b',mi=ty==='m';let h=1,d=1,s=1,r=1;
   if(f.fast)s*=1.3;
   if(f.giants){h*=1.4;s*=.85;if(!bo)r*=1.35}
@@ -357,6 +359,7 @@ function genFloor(L){
 }
 
 // ---- Enemigos nuevos: Rammer (k) carga en linea recta, Mender (h) cura aliados, Summoner (v) invoca ----
+function sepE(L,e){for(const o of L.en){if(o===e||o.dead||o.ty==='b')continue;const dx=e.x-o.x,dy=e.y-o.y,d=Math.hypot(dx,dy),m=(e.r+o.r)*1.1;if(d>0&&d<m){const k=(m-d)/m*70*DT/d;mv(L,e,dx*k,dy*k,e.r*.8)}}} // separacion: los perseguidores no se amontonan en un solo punto
 function rammerTick(L,e,t,bd,a,alive){
  if(!e.cs){e.fa=a;if(e.sk<=0&&bd>110&&bd<430){e.cs=1;e.ct=.7;e.ca=a;L.fx.push(['r',Math.round(e.x),Math.round(e.y),30,'#06b6d4']);return true}return false}
  e.ct-=DT;
@@ -723,12 +726,21 @@ function tick(L){
   if(e.ty==='b'&&e.bk==='u'){turbineTick(L,e,t,bd,a,alive);continue}
   if(e.ty==='b'&&e.bk==='a'){assemblyTick(L,e,t,bd,a,alive);continue}
   if(e.ty==='b'&&e.bk==='r'){fusionTick(L,e,t,bd,a,alive);continue}
-  if(e.ty==='s'){const s=bd>240?1:bd<150?-1:0;mv(L,e,Math.cos(a)*sp*s,Math.sin(a)*sp*s,e.r*.8);if(e.cd<=0&&bd<460){e.cd=e.el?1.3:1.7;eshot(L,e,a,e.dmg,260);if(e.el){eshot(L,e,a-.2,e.dmg,260);eshot(L,e,a+.2,e.dmg,260)}}}
+  if(e.ty==='s'){const sn=e.ro==='n',lo=sn?320:150,hi=sn?420:240,s=bd>hi?1:bd<lo?-1:0;
+   let dx=Math.cos(a)*s,dy=Math.sin(a)*s;
+   if(s===0||e.ro==='k'){e.sw=(e.sw||rnd(1,3))-DT;if(e.sw<=0){e.sw=rnd(1.5,3.5);e.fs=-(e.fs||1)} // orbita al jugador y cambia de lado cada tanto
+    dx+=Math.cos(a+Math.PI/2)*(e.fs||1)*.8;dy+=Math.sin(a+Math.PI/2)*(e.fs||1)*.8}
+   mv(L,e,dx*sp,dy*sp,e.r*.8);
+   if(e.cd<=0&&bd<(sn?540:460)){e.cd=sn?(e.el?1.7:2.3):(e.el?1.3:1.7);const ps_=sn?330:260;eshot(L,e,a,e.dmg*(sn?1.3:1),ps_);if(e.el){eshot(L,e,a-.2,e.dmg,ps_);eshot(L,e,a+.2,e.dmg,ps_)}}}
   else if(e.wu>0){e.wu-=DT;if(e.wu<=0){for(const p of alive)if(p.alive&&near(p,e,103))hurtP(L,p,e.dmg*1.8);L.fx.push(['r',Math.round(e.x),Math.round(e.y),90,'#a16207'],['q'])}}
   else{
    if(e.ty==='x'&&bd<e.r+24){for(const p of alive)if(p.alive&&near(p,e,e.el?165:110))hurtP(L,p,e.dmg);L.fx.push(['r',Math.round(e.x),Math.round(e.y),e.el?165:110,'#facc15'],['q']);e.dead=1;continue}
    if((e.ty==='c'||e.ty==='m')&&e.sk<=0&&bd<95){e.wu=.6;e.sk=3.2;L.fx.push(['w',Math.round(e.x),Math.round(e.y),90,.6]);continue}
-   if(bd>e.r+10)mv(L,e,Math.cos(a)*sp,Math.sin(a)*sp,e.r*.8);
+   if(bd>e.r+10){let ma=a,sp2=sp;
+    if(e.ro==='f'&&!e.fc){e.fT=(e.fT||0)+DT;const ang=(t.in&&Number.isFinite(t.in.a)?t.in.a:0)+Math.PI+(e.fs||1)*1.1,ax=t.x+Math.cos(ang)*190,ay=t.y+Math.sin(ang)*190; // punto de flanqueo: detras-costado del jugador segun hacia donde apunta
+     if(e.fT>5||Math.hypot(ax-e.x,ay-e.y)<70)e.fc=1; // ya en posicion (o se canso de rodear): ataca
+     else{ma=bd<150?a+(e.fs||1)*1.75:Math.atan2(ay-e.y,ax-e.x);sp2=sp*1.1}} // si esta muy cerca del jugador lo rodea en vez de atravesarlo
+    mv(L,e,Math.cos(ma)*sp2,Math.sin(ma)*sp2,e.r*.8);if(e.ty==='c')sepE(L,e)}
    if(e.ty!=='x'&&bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}
    if(e.ty==='m'&&e.cd<=0){e.cd=2.6;const o=rnd(0,6);for(let k=0;k<10;k++)eshot(L,e,o+k*Math.PI/5,e.dmg*.5,210)}
    if(e.ty==='b'){e.qt-=DT;
