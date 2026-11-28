@@ -90,6 +90,9 @@ const TA=[['Boiler Plate',6,25,0],['Hazmat Containment Suit',5,20,8],['Exo Frame
 const TM=[['Vacuum Tube Capacitor',6,2,2,0],['Diode Array',3,4,0,0],['Resistor Network',0,0,3,4]]; // dmg%,crit%,EU/s,def
 const PB={w:50,a:45,m:56},TP={w:TW,a:TA,m:TM},GEAR={MAT};
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
+// Comida (drop al matar). f: 0=Small 30%, 1=Medium 67%, 2=Buffet 100% de la vida maxima
+const FOOD=[['Small',.30,'#86efac'],['Medium',.67,'#4ade80'],['Buffet',1,'#facc15']],FOOD_P=.08,FOOD_LOW=.15;
+const foodRoll=g=>{const r=Math.random(),w=g?[.3,.75]:[.6,.9];return r<w[0]?0:r<w[1]?1:2}; // normal 60/30/10, elite/jefe 30/45/25
 let iid=0;const mk=(k,n,t,oc=0)=>({i:++iid,k,n,t,oc});
 const tr=ti=>Math.min(14,ti+(Math.random()<.15?1:0)); // 85% fase actual, 15% siguiente
 const roll=ti=>{const r=Math.random(),k=r<.4?'w':r<.75?'a':'m';return mk(k,ri(0,TP[k].length-1),tr(ti))};
@@ -167,8 +170,8 @@ function kill(L,e,p){
  if(e.mi){if(p)p.kills++;return}
  const sp_=openSpot(L,e.x,e.y);
  const B=e.ty==='b',M=e.ty==='m'||!!e.el,sc=Math.ceil((3+L.ti*1.5)*(B?12:M?5:1));if(p)p.kills++;
- {const low=[...L.players.values()].some(q=>q.alive&&q.hp<q.mhp*.4),nh=B?3:M?1:Math.random()<(low?.12:.05)?1:0; // pack de curacion: 5% (12% si alguien esta bajo 40% de vida), elite/mini-jefe 100%, jefe x3
-  for(let n=nh;n--;)(L.hk=L.hk||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:15})}
+ {const low=[...L.players.values()].some(q=>q.alive&&q.hp<q.mhp*.4),nh=B?3:M?1:Math.random()<(low?FOOD_LOW:FOOD_P)?1:0; // comida: 8% (15% si alguien esta bajo 40% de vida), elite/mini-jefe 100%, jefe x3
+  for(let n=nh;n--;)(L.hk=L.hk||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:15,f:foodRoll(B||M)})}
  for(let n=B?2:1;n--;)if(B||M||Math.random()<.14)L.dr.push({x:sp_.x+rnd(-14,14),y:sp_.y+rnd(-14,14),it:roll(L.ti),life:90});
  for(const q of L.players.values())if(q.alive){q.scrap+=sc;q.xp+=(B?60:M?25:8)*(1+L.ti*.15);while(q.xp>=q.lvl*40){q.xp-=q.lvl*40;q.lvl++;q.sp++;refresh(q);q.hp=Math.min(q.mhp,q.hp+q.mhp*.3);send(q,{t:'toast',text:`Level ${q.lvl}: +1 SP (press C: Neural Matrix)`});sync(q)}}
  if((B||M)&&L.mode==='waves'){for(const q of L.players.values())if(q.alive)q.pts+=B?2:1;bc(L,{t:'toast',text:B?'Piston Array down! +2 CIRC':'Elite down! +1 CIRC'})}
@@ -357,7 +360,7 @@ function tick(L){
  const alive=ps.filter(p=>p.alive);
  for(const d of L.dr){d.life-=DT;for(const p of alive)if(p.alive&&p.inv.length<16&&near(p,d,30)){p.inv.push(d.it);d.life=0;send(p,{t:'toast',text:'Loot: '+nm(d.it)});sync(p);break}}
  L.dr=L.dr.filter(d=>d.life>0);
- if(L.hk&&L.hk.length){for(const k of L.hk){k.life-=DT;for(const p of alive)if(p.alive&&p.hp<p.mhp&&near(p,k,30)){p.hp=Math.min(p.mhp,p.hp+p.mhp*.25);k.life=0;fxT(L,p.x,p.y-26,'+HP','#4ade80');L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,'#4ade80']);break}}L.hk=L.hk.filter(k=>k.life>0)}
+ if(L.hk&&L.hk.length){for(const k of L.hk){k.life-=DT;for(const p of alive)if(p.alive&&p.hp<p.mhp&&near(p,k,30)){const F=FOOD[k.f|0];p.hp=Math.min(p.mhp,p.hp+p.mhp*F[1]);k.life=0;fxT(L,p.x,p.y-26,F[0]+' +'+Math.round(F[1]*100)+'%',F[2]);L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,F[2]]);break}}L.hk=L.hk.filter(k=>k.life>0)}
  for(const u of L.tu){u.life-=DT;u.cd-=DT;if(u.cd>0)continue;let t=null,bd=380;
   for(const e of L.en)if(!e.dead){const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;t=e}}
   if(t){u.cd=.7;const a=Math.atan2(t.y-u.y,t.x-u.x);L.pr.push({x:u.x,y:u.y,vx:Math.cos(a)*500,vy:Math.sin(a)*500,d:u.d,own:u.own,life:.9,r:5,pierce:0,hit:new Set(),col:'#7dd3fc',pl:1,sl:2})}}
@@ -398,7 +401,7 @@ function tick(L){
    e:L.en.map(e=>[e.id,e.ty,Math.round(e.x),Math.round(e.y),Math.round(e.hp),e.mhp,e.sl>0?1:0,e.bu>0?1:0,e.wu>0?1:0,e.r,e.st>0?1:0,e.cs|0,+(e.fa||0).toFixed(2),e.el?1:0]),
    b:L.pr.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),b.r,b.col]),
    k:L.qk.map(q=>[Math.round(q.x),Math.round(q.y),Math.round(q.r),+q.g.toFixed(2)]),
-   u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life)])});
+   u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life),k.f|0])});
   L.fx=[]}
  if(ps.length&&!alive.length){L.state='over';
   bc(L,{t:'over',mode:L.mode,fl:L.mode==='waves'?L.wv.n:L.floor,ti:L.ti,tm:Math.round(L.t/30),st:ps.map(p=>({name:p.name,kills:p.kills,lvl:p.lvl,tier:p.eqw.t,dmg:Math.round(p.dd||0),tk:Math.round(p.tk||0)}))});
