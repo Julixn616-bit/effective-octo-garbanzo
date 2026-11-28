@@ -23,14 +23,15 @@ const info=L=>({id:L.id,name:L.name,state:L.state,mode:L.mode,floor:L.floor,n:L.
 const pushLobby=L=>bc(L,{t:'lobby',...info(L)});
 const json=(r,o)=>{r.setHeader('Content-Type','application/json');r.end(JSON.stringify(o))};
 const srv=http.createServer((q,r)=>{
- const u=new URL(q.url,'http://x');
+ let u;try{u=new URL(q.url,'http://x')}catch(e){r.statusCode=400;return r.end()}
  if(u.pathname==='/api/lobbies')return json(r,[...lobbies.values()].map(info));
  if(u.pathname==='/api/create'){const L={id:mkCode(),name:(u.searchParams.get('name')||'Expedition').slice(0,24),players:new Map(),state:'lobby',mode:'tower',host:null,floor:1,eid:0};lobbies.set(L.id,L);setTimeout(()=>{if(!L.players.size)lobbies.delete(L.id)},120000);return json(r,{id:L.id})}
  if(u.pathname.startsWith('/sprites/')){const f=path.basename(u.pathname),fp=path.join(__dirname,'sprites',f);if(/^[a-z0-9_]+\.png$/.test(f)&&fs.existsSync(fp)){r.setHeader('Content-Type','image/png');return r.end(fs.readFileSync(fp))}r.statusCode=404;return r.end()}
  r.setHeader('Content-Type','text/html; charset=utf-8');r.end(fs.readFileSync(path.join(__dirname,'index.html')));
 });
 srv.on('upgrade',(q,sock)=>{
- const u=new URL(q.url,'http://x'),L=lobbies.get((u.searchParams.get('lobby')||'').toUpperCase());
+ let u;try{u=new URL(q.url,'http://x')}catch(e){sock.destroy();return}
+ const L=lobbies.get((u.searchParams.get('lobby')||'').toUpperCase());
  if(!L||L.players.size>=4||L.state!=='lobby'){sock.destroy();return}
  sock.setNoDelay(true);
  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+crypto.createHash('sha1').update(q.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')+'\r\n\r\n');
@@ -48,7 +49,7 @@ function onMsg(L,p,m){
  else if(m.t==='ready'&&L.state==='lobby'){p.ready=!p.ready;pushLobby(L)}
  else if(m.t==='mode'&&L.host===p.id&&L.state==='lobby'&&(m.v==='tower'||m.v==='waves')){L.mode=m.v;pushLobby(L)}
  else if(m.t==='start'&&L.host===p.id&&L.state==='lobby')startRun(L);
- else if(m.t==='in'&&L.state==='active')p.in=m;
+ else if(m.t==='in'&&L.state==='active'){const a=+m.a;p.in={u:!!m.u,d:!!m.d,l:!!m.l,r:!!m.r,f:!!m.f,a:Number.isFinite(a)?a:0}}
  else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
 }
 
@@ -276,7 +277,7 @@ function oc(L,p,v){const it=p[SL[v]],T=x=>send(p,{t:'toast',text:x});if(!it)retu
  const cost=Math.round(ocCost(it)*(near(p,L.forge,110)?.75:1));if(p.scrap<cost||p.pts<1)return T(`Need ${cost} scrap and 1 CIRC.`);
  p.scrap-=cost;p.pts--;it.oc++;refresh(p);sync(p);L.fx.push(['r',Math.round(p.x),Math.round(p.y),70,TIERS[it.t][1]])}
 function sell(p,id){const i=p.inv.findIndex(x=>x.i===id);if(i<0)return;p.scrap+=Math.floor(price(p.inv[i])*.5);p.inv.splice(i,1);sync(p)}
-function buy(L,p,i){if(!near(p,L.vend,110)||!p.shop[i])return;const it=p.shop[i],T=x=>send(p,{t:'toast',text:x});
+function buy(L,p,i){if(!near(p,L.vend,110)||!Number.isInteger(i)||!p.shop[i])return;const it=p.shop[i],T=x=>send(p,{t:'toast',text:x});
  if(p.inv.length>=16)return T('Storage full.');if(p.scrap<price(it))return T(`Need ${price(it)} scrap.`);
  p.scrap-=price(it);p.inv.push(it);p.shop[i]=null;sync(p)}
 function reroll(L,p){if(!near(p,L.vend,110)||p.scrap<25)return;p.scrap-=25;p.shop=stock(L);sync(p)}
@@ -403,5 +404,6 @@ function tick(L){
   bc(L,{t:'over',mode:L.mode,fl:L.mode==='waves'?L.wv.n:L.floor,ti:L.ti,tm:Math.round(L.t/30),st:ps.map(p=>({name:p.name,kills:p.kills,lvl:p.lvl,tier:p.eqw.t,dmg:Math.round(p.dd||0),tk:Math.round(p.tk||0)}))});
   setTimeout(()=>{if(!lobbies.has(L.id))return;L.state='lobby';for(const p of L.players.values())p.ready=false;pushLobby(L)},7000)}
 }
-setInterval(()=>{for(const L of lobbies.values())if(L.state==='active')tick(L)},1000/30);
+setInterval(()=>{for(const L of lobbies.values())if(L.state==='active')try{tick(L)}catch(e){console.error(e)}},1000/30);
+process.on('uncaughtException',e=>console.error(e));
 srv.listen(PORT,()=>console.log(`Ampere Ascent listo: http://localhost:${PORT}`));
