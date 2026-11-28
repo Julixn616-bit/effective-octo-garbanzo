@@ -415,7 +415,7 @@ function startWaves(L){
 function startWave(L){
  const w=L.wv,np=L.players.size;w.n++;L.floor=w.n;L.ti=tierOf(w.n);L.lp=Math.floor((w.n-1)/45);
  w.st='fight';w.tot=Math.min(160,Math.round((10+w.n*4)*(1+.35*(np-1))));w.q=w.tot;w.k=0;w.bs=0;w.sp=.5;
- w.cap=Math.min(48,8+w.n*2+np*2);w.int=Math.max(.35,1.2-w.n*.04);w.boss=w.n%5===0?'b':'m';w.bk=BK[((Math.floor(w.n/5)-1)%BK.length+BK.length)%BK.length];
+ w.cap=Math.min(48,8+w.n*2+np*2);w.int=Math.max(.35,1.2-w.n*.04);w.boss=w.n%5===0?'b':'m';if(w.boss==='b'){const o=BK.filter(k=>k!==L.lastBk);w.bk=L.lastBk=o[Math.floor(Math.random()*o.length)]}else w.bk=BK[0]; // jefe aleatorio, nunca repite el anterior
  for(const p of L.players.values())p.skip=0;
  bc(L,{t:'wave',n:w.n,ti:L.ti,lp:L.lp,boss:w.boss,tot:w.tot});
 }
