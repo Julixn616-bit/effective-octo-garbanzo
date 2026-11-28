@@ -77,7 +77,7 @@ function onMsg(L,p,m){
  else if(m.t==='mode'&&L.host===p.id&&L.state==='lobby'&&(m.v==='tower'||m.v==='waves')){L.mode=m.v;pushLobby(L)}
  else if(m.t==='start'&&L.host===p.id&&L.state==='lobby')startRun(L);
  else if(m.t==='in'&&L.state==='active'){const a=+m.a;p.in={u:!!m.u,d:!!m.d,l:!!m.l,r:!!m.r,f:!!m.f,a:Number.isFinite(a)?a:0}}
- else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
+ else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
 }
 
 // ---- Reglas del juego ----
@@ -89,7 +89,7 @@ const CL={
   q:{n:'Chain Voltage',d:'Lightning jumps between up to 5 enemies and short-circuits each link (stun).',cd:5,eu:30,chain:5,m:1.8,stun:.45},
   r:{n:'Storm Coil',d:'Charges up and discharges 3 growing pulses around you. The last one is huge and stuns.',cd:14,eu:45,r:170,m:1,col:'#a855f7',follow:1,waves:[[0,.55,.5,0,0],[.5,.8,.8,0,30],[1,1.15,2.1,.9,90]]}},
  machinist:{name:'Cryo Machinist',role:'Turrets & Crowd Control',hp:120,spd:190,dmg:9,rate:.35,kind:'bolt',pspd:480,sl:1.5,
-  q:{n:'Cryo Turret',d:'Deploys a turret (max 2) that shoots and slows. When it expires it shatters in a freezing burst.',cd:9,eu:35,turret:1,m:.9},
+  q:{n:'Cryo Turret',d:'Deploys a turret (max 2) that shoots and slows. When it expires it shatters in a freezing burst.',cd:9,eu:35,turret:1,maxT:2,m:.9},
   r:{n:'Absolute Zero',d:'Leaves a frost field for 5s that slows hard and flash-freezes anyone who lingers for 1.5s.',cd:16,eu:40,r:210,m:1,slow:4,col:'#7dd3fc',x:'frost'}},
  medic:{name:'Bio-Circuit Medic',role:'Squad Support & Overclock',hp:105,spd:205,dmg:7,rate:.3,kind:'bolt',pspd:500,
   q:{n:'Repair Pulse',d:'Heals nearby allies and leaves a nanite cloud that keeps healing for 4s.',cd:7,eu:30,r:230,heal:.28,col:'#4ade80',x:'nanite'},
@@ -113,6 +113,61 @@ const MAT=['Bronze','Steel','Aluminium','Stainless Steel','Titanium','Tungstenst
 const TW=[['Impact Wrench','arc',1.1,.38,6,'MELEE_ARC','🔧'],['Turbine Disc','disc',.95,.6,10,'BOOMERANG_DISC','💿'],['Pressurized Buzzsaw','saw',.55,.25,10,'SAW_SPIN','⚙️'],['Arc Coil','bolt',.8,.2,5,'ARC_BOLT','⚡'],['Rail Rifle','rail',2.2,.7,12,'RAIL_PIERCE','🔫'],['Thermal Scattergun','spread',.4,.55,4,'SPREAD_FIRE','🔥'],['Piston Hammer','hammer',2.6,1,8,'HEAVY_SLAM','🔨']];
 const START={vanguard:0,technomancer:3,machinist:1,medic:3,pyromancer:5,striker:2,juggernaut:6,marksman:4}; // arma inicial de cada clase
 for(const k in CL){CL[k].w=START[k]??0;CL[k].wn=TW[CL[k].w][0]}
+// ---- Arbol de habilidades: cada 5 niveles (5/10/15/20/25) se elige 1 de 2 mejoras chicas, cada una con su costo. ----
+// fx = [que, campo, operacion, valor]. 'q'/'r' modifican esa habilidad (campos de CL: cd, eu, r, m, chain, stun...), 's' modifica stats del jugador. '*' multiplica, '+' suma.
+// Campos extra: maxT (turrets max), tl (x vida del turret), zl (x duracion de la zona), pyt (+s de Runaway)
+const PK_LV=5,PK_N=5,tQ=(f,o,v)=>['q',f,o,v],tR=(f,o,v)=>['r',f,o,v],tS=(f,o,v)=>['s',f,o,v],tO=(n,...fx)=>({n,fx});
+const TREE={
+ vanguard:[
+  [tO('Wide Cleave',tQ('r','*',1.15),tQ('cd','*',1.1)),tO('Cold Boiler',tQ('cd','*',.88),tQ('m','*',.92))],
+  [tO('Thick Boiler Plate',tR('sh','*',1.25),tR('cd','*',1.1)),tO('Quick Vent',tR('cd','*',.88),tR('sh','*',.85))],
+  [tO('Scalding Cloud',tQ('zl','*',1.5),tQ('eu','+',5)),tO('Shockwave',tQ('stun','+',.3),tQ('cd','*',1.1))],
+  [tO('Iron Hide',tS('df','+',5),tS('mv','+',-8)),tO('Pressure Valve',tQ('eu','*',.85),tR('eu','*',.85),tS('hp','+',-10))],
+  [tO('Heavy Overpressure',tR('r','*',1.2),tR('cd','*',1.1)),tO('Boiler Core',tR('sh','*',1.4),tR('eu','+',10))]],
+ technomancer:[
+  [tO('Extra Link',tQ('chain','+',1),tQ('cd','*',1.15)),tO('Fast Capacitor',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Short Circuit',tQ('stun','+',.25),tQ('eu','+',5)),tO('High Voltage',tQ('m','*',1.2),tQ('cd','*',1.1))],
+  [tO('Wide Coil',tR('r','*',1.2),tR('cd','*',1.1)),tO('Fast Discharge',tR('cd','*',.88),tR('m','*',.9))],
+  [tO('Overcharged Cells',tS('meu','+',30),tS('hp','+',-10)),tO('Insulation',tS('df','+',4),tS('mv','+',-8))],
+  [tO('Arc Master',tQ('chain','+',1),tQ('eu','+',10)),tO('Storm Core',tR('m','*',1.25),tR('r','*',1.1),tR('cd','*',1.15))]],
+ machinist:[
+  [tO('Second Turret',tQ('maxT','+',1),tQ('cd','*',1.15)),tO('Rapid Assembly',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Sturdy Frame',tQ('m','*',1.2),tQ('eu','+',5)),tO('Long Life',tQ('tl','*',1.4),tQ('m','*',.9))],
+  [tO('Wide Frost',tR('r','*',1.2),tR('cd','*',1.1)),tO('Lingering Frost',tR('zl','*',1.4),tR('eu','+',5))],
+  [tO('Cryo Armor',tS('df','+',4),tS('mv','+',-6)),tO('Coolant Loop',tS('cdr','+',.04),tS('hp','+',-10))],
+  [tO('Overclocked Turrets',tQ('m','*',1.3),tQ('cd','*',1.15)),tO('Absolute Control',tR('r','*',1.15),tR('zl','*',1.3),tR('cd','*',1.1))]],
+ medic:[
+  [tO('Stronger Pulse',tQ('heal','+',.06),tQ('cd','*',1.1)),tO('Quick Pulse',tQ('cd','*',.88),tQ('heal','+',-.04))],
+  [tO('Long Nanites',tQ('zl','*',1.5),tQ('eu','+',5)),tO('Wide Pulse',tQ('r','*',1.2),tQ('cd','*',1.1))],
+  [tO('Long Overclock',tR('buff','+',2),tR('cd','*',1.1)),tO('Stronger Overclock',tR('bf','+',.1),tR('eu','+',5))],
+  [tO('Bio-Plating',tS('hp','+',20),tS('rg','+',.4),tS('mv','+',-6)),tO('Efficient Circuits',tS('eu','+',1.5),tS('cdr','+',.03),tS('hp','+',-10))],
+  [tO('Shock Surge',tR('stun','+',.4),tR('r','*',1.15),tR('cd','*',1.1)),tO('Mass Repair',tQ('heal','+',.06),tQ('r','*',1.1),tQ('eu','+',5))]],
+ pyromancer:[
+  [tO('Hotter Burn',tQ('burn','+',2),tQ('cd','*',1.1)),tO('Quick Ignition',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Bigger Burst',tQ('r','*',1.2),tQ('eu','+',5)),tO('Long Embers',tQ('zl','*',1.5),tQ('cd','*',1.1))],
+  [tO('Long Runaway',tR('pyt','+',3),tR('cd','*',1.1)),tO('Fast Cooling',tR('cd','*',.88),tR('eu','+',5))],
+  [tO('Heat Shield',tS('df','+',3),tS('hp','+',15),tS('mv','+',-6)),tO('Fuel Efficiency',tS('eu','+',1.5),tS('mv','+',6),tS('hp','+',-10))],
+  [tO('Inferno',tR('m','*',1.25),tR('r','*',1.1),tR('cd','*',1.15)),tO('Ignition Master',tQ('burn','+',2),tQ('m','*',1.15),tQ('cd','*',1.1))]],
+ striker:[
+  [tO('Longer Blink',tQ('blink','+',60),tQ('cd','*',1.1)),tO('Quick Blink',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Wide Slash',tQ('r','*',1.25),tQ('eu','+',5)),tO('Sharp Edge',tQ('m','*',1.2),tQ('eu','+',5))],
+  [tO('Long Frenzy',tR('buff','+',2),tR('cd','*',1.1)),tO('Fast Frenzy',tR('cd','*',.88),tR('bf','+',-.1))],
+  [tO('Edge Training',tS('cr','+',5),tS('mv','+',8),tS('hp','+',-10)),tO('Light Armor',tS('df','+',3),tS('hp','+',12),tS('mv','+',-8))],
+  [tO('Assassin',tQ('m','*',1.2),tS('cr','+',5),tQ('cd','*',1.1)),tO('Phantom',tQ('blink','+',80),tQ('r','*',1.15),tQ('eu','+',5))]],
+ juggernaut:[
+  [tO('Strong Pull',tQ('r','*',1.15),tQ('cd','*',1.1)),tO('Quick Collapse',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Lingering Singularity',tQ('zl','*',1.4),tQ('eu','+',5)),tO('Heavy Collapse',tQ('m','*',1.25),tQ('cd','*',1.1))],
+  [tO('Wider Quake',tR('r','*',1.2),tR('cd','*',1.1)),tO('Fast Quake',tR('cd','*',.88),tR('m','*',.9))],
+  [tO('Dense Armor',tS('df','+',5),tS('hp','+',20),tS('mv','+',-10)),tO('Momentum',tS('mv','+',10),tS('dm','+',.05),tS('hp','+',-15))],
+  [tO('Aftershock',tR('m','*',1.25),tR('eu','+',5)),tO('Event Horizon',tQ('r','*',1.15),tQ('zl','*',1.25),tQ('cd','*',1.1))]],
+ marksman:[
+  [tO('Overpenetration',tQ('ramp','+',.1),tQ('cd','*',1.1)),tO('Quick Chamber',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Heavy Slug',tQ('m','*',1.2),tQ('eu','+',5)),tO('Long Barrel',tQ('line','+',200),tQ('cd','*',1.1))],
+  [tO('Fast Lock',tR('charge','+',-.2),tR('m','*',.9)),tO('Heavy Lance',tR('m','*',1.2),tR('cd','*',1.1))],
+  [tO('Scope',tS('cr','+',5),tS('mv','+',6),tS('hp','+',-10)),tO('Kevlar',tS('df','+',4),tS('hp','+',10),tS('mv','+',-8))],
+  [tO('Concussive Lance',tR('stun','+',.6),tR('kb','+',40),tR('cd','*',1.1)),tO('Rapid Fire',tQ('cd','*',.8),tQ('eu','+',5),tQ('m','*',.9))]]
+};
+for(const k in TREE)CL[k].tree=TREE[k]; // viaja al cliente dentro de CL (mensaje 'hi')
 const TA=[['Boiler Plate',6,25,0],['Hazmat Containment Suit',5,20,8],['Exo Frame',3,10,14],['Insulated Rubber Coat',8,15,-4]]; // def,hp,spd%
 const TM=[['Vacuum Tube Capacitor',6,2,2,0],['Diode Array',3,4,0,0],['Resistor Network',0,0,3,4]]; // dmg%,crit%,EU/s,def
 const PB={w:50,a:45,m:56},TP={w:TW,a:TA,m:TM},GEAR={MAT};
@@ -144,11 +199,12 @@ function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*
  if(a){const T=TA[a.n],s=sc_(a);S.df+=T[1]*s;S.hp+=T[2]*s;S.sp+=T[3]/100}
  if(m){const T=TM[m.n],s=sc_(m);S.dm+=T[1]*s/100;S.cr+=T[2]*s;S.eu+=T[3]*s;S.df+=T[4]*s}
  if(w)S.cr+=TW[w.n][4]+w.oc*.8;
+ (p.pk||[]).forEach((c,i)=>{const o=CL[p.cls].tree[i]&&CL[p.cls].tree[i][c];if(o)for(const f of o.fx)if(f[0]==='s')S[f[1]]+=f[3]});
  p.S=S;p.mhp=Math.round((CL[p.cls].hp+S.hp)*(1+(p.lvl-1)*(CL[p.cls].hg||.08)));p.hp=Math.min(p.mhp,(p.hp||0)+p.mhp-o);S.dmg=Math.round(dmgOf(p)*TW[w.n][2]*(CL[p.cls].wm||1))}
-const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr});
+const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr,pk:p.pk||[],qa:aOf(p,'q'),ra:aOf(p,'r')});
 function startRun(L){
  L.floor=1;L.state='active';L.t=0;L.hk=[];
- for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,cb:0,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},ql:1,rl:1,inv:[],cap:CAP0,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
+ for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,cb:0,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},pk:[],ql:1,rl:1,inv:[],cap:CAP0,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
 
  if(L.mode==='waves')startWaves(L);else genFloor(L);
 }
@@ -319,7 +375,7 @@ function kill(L,e,p){
   for(let n=nh;n--;)(L.hk=L.hk||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:15,f:foodRoll(B||M)})}
  if(Math.random()<(B||M?SLOT_PE:SLOT_P))(L.ss=L.ss||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:60});
  for(let n=B?2:1;n--;)if(B||M||Math.random()<.14)L.dr.push({x:sp_.x+rnd(-14,14),y:sp_.y+rnd(-14,14),it:roll(L.ti),life:90});
- for(const q of L.players.values())if(q.alive){q.scrap+=sc;q.xp+=(B?60:M?25:8)*(1+L.ti*.15);while(q.xp>=q.lvl*40){q.xp-=q.lvl*40;q.lvl++;q.sp++;refresh(q);q.hp=Math.min(q.mhp,q.hp+q.mhp*.3);send(q,{t:'toast',text:`Level ${q.lvl}: +1 SP (press C: Neural Matrix)`});sync(q)}}
+ for(const q of L.players.values())if(q.alive){q.scrap+=sc;q.xp+=(B?60:M?25:8)*(1+L.ti*.15);while(q.xp>=q.lvl*40){q.xp-=q.lvl*40;q.lvl++;q.sp++;refresh(q);q.hp=Math.min(q.mhp,q.hp+q.mhp*.3);send(q,{t:'toast',text:`Level ${q.lvl}: +1 SP`+(q.lvl%PK_LV===0&&q.lvl<=PK_LV*PK_N?' + SKILL CHOICE':'')+` (press C: Neural Matrix)`});sync(q)}}
  if((B||M)&&L.mode==='waves'){for(const q of L.players.values())if(q.alive)q.pts+=B?2:1;bc(L,{t:'toast',text:B?BN[e.bk||'p']+' down! +2 CIRC':'Elite down! +1 CIRC'})}
  else if(B){for(const q of L.players.values())if(q.alive)q.pts+=2;L.portal.on=true;bc(L,{t:'toast',text:BN[e.bk||'p']+' down. Stargate online: press E at the gate to ascend.'})}
 }
@@ -381,7 +437,7 @@ function lineHit(L,p,a,d,ang){
  if(a.ramp&&hits.length>=3){p.qcd=Math.max(0,p.qcd-2);fxT(L,p.x,p.y-26,'OVERPENETRATION','#e2e8f0')}
  if(a.charge){fxT(L,p.x,p.y-26,'RAIL LANCE','#f8fafc');L.fx.push(['q'])}}
 function cast(L,p,k){
- const a=CL[p.cls][k],lv=p[k+'l'],f=1+(lv-1)*.25,c=k+'cd';
+ const a=aOf(p,k),lv=p[k+'l'],f=1+(lv-1)*.25,c=k+'cd';
  if(p[c]>0||p.eu<a.eu)return;p.eu-=a.eu;p[c]=a.cd*(1-p.S.cdr);
  const d=dmgOf(p)*(a.m||0)*f,R=(a.r||0)*(1+(lv-1)*.08),ang=p.in.a||0,ca=Math.cos(ang),sa=Math.sin(ang),rd=Math.round,ox=p.x,oy=p.y;
  if(a.blink){let s=a.blink;while(s>0&&blk(L,p.x+ca*s,p.y+sa*s,13))s-=20;if(s>0){p.x+=ca*s;p.y+=sa*s}}
@@ -399,25 +455,33 @@ function cast(L,p,k){
   while(left--){let t=null,bd=cur===p?280:190;for(const e of L.en)if(!e.dead&&!hit.has(e.id)){const dd=Math.hypot(e.x-cur.x,e.y-cur.y);if(dd<bd){bd=dd;t=e}}
    if(!t)break;hit.add(t.id);L.fx.push(['c',rd(cur.x),rd(cur.y),rd(t.x),rd(t.y)]);hitE(L,t,d,p);if(!t.dead&&a.stun)stunE(t,a.stun);cur=t}
   if(cur!==p){L.fx.push(['r',rd(cur.x),rd(cur.y),38,'#bae6fd']);fxT(L,cur.x,cur.y-24,'ZAP','#bae6fd')}}
- if(a.turret){const mine=L.tu.filter(u=>u.own===p.id);if(mine.length>=2){const old=mine[0];L.tu.splice(L.tu.indexOf(old),1);shatter(L,old)}L.tu.push({x:p.x,y:p.y,own:p.id,life:14,cd:0,d})}
+ if(a.turret){const mine=L.tu.filter(u=>u.own===p.id);if(mine.length>=(a.maxT||2)){const old=mine[0];L.tu.splice(L.tu.indexOf(old),1);shatter(L,old)}L.tu.push({x:p.x,y:p.y,own:p.id,life:14*(a.tl||1),cd:0,d})}
  // ---- extras con personalidad por clase ----
- if(a.x==='steam'){zone(L,p,'steam',cx,cy,76,3,'#cbd5e1',{d:d*.15});fxT(L,cx,cy-30,'PSSSHT!','#e2e8f0')}
+ if(a.x==='steam'){zone(L,p,'steam',cx,cy,76,3*(a.zl||1),'#cbd5e1',{d:d*.15});fxT(L,cx,cy-30,'PSSSHT!','#e2e8f0')}
  else if(a.x==='vent'){fxT(L,p.x,p.y-34,'PRESSURE RISING','#f59e0b');
   later(L,5,()=>{if(!(live(L,p)&&p.alive))return;const bonus=p.sh*1.2;p.sh*=.5;blast(L,p,{col:'#f59e0b'},p.x,p.y,R*.85,dmgOf(p)*2.5*f+bonus,{stun:1.1,kb:150});fxT(L,p.x,p.y-34,'OVERPRESSURE!','#fbbf24');L.fx.push(['q'])})}
- else if(a.x==='frost'){zone(L,p,'frost',cx,cy,R,5,'#7dd3fc',{d:d*.15});fxT(L,cx,cy-30,'ABSOLUTE ZERO','#bae6fd')}
- else if(a.x==='nanite'){zone(L,p,'nano',cx,cy,R,4,'#4ade80',{h:.04*f});fxT(L,cx,cy-30,'NANITES','#86efac')}
+ else if(a.x==='frost'){zone(L,p,'frost',cx,cy,R,5*(a.zl||1),'#7dd3fc',{d:d*.15});fxT(L,cx,cy-30,'ABSOLUTE ZERO','#bae6fd')}
+ else if(a.x==='nanite'){zone(L,p,'nano',cx,cy,R,4*(a.zl||1),'#4ade80',{h:.04*f*(a.heal/.28)});fxT(L,cx,cy-30,'NANITES','#86efac')}
  else if(a.x==='defib'){for(const q of L.players.values())if(!q.alive&&near(q,p,R+1)){q.alive=true;q.hp=q.mhp*.4;q.eu=q.S.meu*.5;sync(q);fxT(L,q.x,q.y-24,'CLEAR!','#facc15');L.fx.push(['r',rd(q.x),rd(q.y),60,'#facc15']);break}}
- else if(a.x==='ember'){zone(L,p,'ember',cx,cy,88,4,'#f97316',{d:d*.1,bd:dmgOf(p)*.3*f});fxT(L,cx,cy-30,'EMBERS','#fdba74')}
- else if(a.x==='runaway'){p.pyT=6;fxT(L,p.x,p.y-34,'RUNAWAY!','#fca5a5')}
+ else if(a.x==='ember'){zone(L,p,'ember',cx,cy,88,4*(a.zl||1),'#f97316',{d:d*.1,bd:dmgOf(p)*.3*f});fxT(L,cx,cy-30,'EMBERS','#fdba74')}
+ else if(a.x==='runaway'){p.pyT=6+(a.pyt||0);fxT(L,p.x,p.y-34,'RUNAWAY!','#fca5a5')}
  else if(a.x==='echo'){L.fx.push(['r',rd(ox),rd(oy),28,'#c084fc']);fxT(L,ox,oy-22,'ECHO','#d8b4fe');
   later(L,.6,()=>{if(L.state==='active'&&L.players.has(p.id)){blast(L,p,{col:'#c084fc'},ox,oy,76,d*.7,{stun:.5});L.fx.push(['q'])}})}
  else if(a.x==='frenzy'){p.fr=a.buff;fxT(L,p.x,p.y-34,'FRENZY','#f0abfc')}
- else if(a.x==='vortex'){zone(L,p,'vortex',cx,cy,R*.85,3,a.col,{d:d*.25});fxT(L,cx,cy-30,'SINGULARITY','#d6d3d1')}
+ else if(a.x==='vortex'){zone(L,p,'vortex',cx,cy,R*.85,3*(a.zl||1),a.col,{d:d*.25});fxT(L,cx,cy-30,'SINGULARITY','#d6d3d1')}
  if(a.heal||a.sh||a.buff)for(const q of L.players.values())if(q.alive&&(a.me?q===p:near(q,p,R+1))){
   if(a.heal)q.hp=Math.min(q.mhp,q.hp+q.mhp*a.heal*f);
   if(a.sh){q.sh=a.sh*f;q.shT=6}
   if(a.buff){q.ov=a.buff;q.of=a.bf||1.25}}
 }
+// Habilidad Q/R del jugador con las mejoras del arbol aplicadas (copia: nunca toca CL)
+function aOf(p,k){const b=CL[p.cls][k];let a=null;
+ (p.pk||[]).forEach((c,i)=>{const o=CL[p.cls].tree[i]&&CL[p.cls].tree[i][c];if(!o)return;
+  for(const f of o.fx)if(f[0]===k){a=a||Object.assign({},b);const cur=a[f[1]]??((f[1]==='zl'||f[1]==='tl')?1:0);a[f[1]]=f[2]==='+'?cur+f[3]:cur*f[3]}});
+ if(a){a.eu=Math.round(a.eu);a.cd=Math.round(a.cd*10)/10}
+ return a||b}
+// elegir la opcion c (0 o 1) del siguiente escalon: 1 escalon cada PK_LV niveles, maximo PK_N
+function pickSkill(p,c){c=c|0;if(c!==0&&c!==1)return;const n=(p.pk||[]).length;if(n>=PK_N||p.lvl<(n+1)*PK_LV)return;p.pk.push(c);refresh(p);sync(p)}
 function use(L,p){const g=L.portal;if(g.on&&near(p,g,80)){L.floor++;genFloor(L)}}
 function spend(p,v){if(p.sp>0&&p.nr[v]!==undefined&&p.nr[v]<10){p.nr[v]++;p.sp--;refresh(p);sync(p)}}
 const SL={w:'eqw',a:'eqa',m:'eqm'};
