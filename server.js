@@ -25,6 +25,7 @@ const json=(r,o)=>{r.setHeader('Content-Type','application/json');r.end(JSON.str
 const srv=http.createServer((q,r)=>{
  let u;try{u=new URL(q.url,'http://x')}catch(e){r.statusCode=400;return r.end()}
  if(u.pathname==='/api/mods')return json(r,MODS);
+ if(u.pathname==='/api/leaderboard'){const k=u.searchParams.get('b')||'w1';return json(r,/^(t|w[0-6])$/.test(k)?(LB[k]||[]):[])}
  if(u.pathname==='/api/lobbies')return json(r,[...lobbies.values()].map(info));
  if(u.pathname==='/api/create'){const L={id:mkCode(),name:(u.searchParams.get('name')||'Expedition').slice(0,24),players:new Map(),state:'lobby',mode:'tower',dif:1,mods:[],host:null,floor:1,eid:0};lobbies.set(L.id,L);setTimeout(()=>{if(!L.players.size)lobbies.delete(L.id)},120000);return json(r,{id:L.id})}
  if(u.pathname.startsWith('/sprites/')){const f=path.basename(u.pathname),fp=path.join(__dirname,'sprites',f);if(/^[a-z0-9_]+\.png$/.test(f)&&fs.existsSync(fp)){r.setHeader('Content-Type','image/png');return r.end(fs.readFileSync(fp))}r.statusCode=404;return r.end()}
@@ -257,6 +258,16 @@ const mv=(L,o,dx,dy,r)=>{if(o.ty){o.x=Math.max(8,Math.min(L.W*TS-8,o.x+dx));o.y=
 const free=(L,minX)=>{for(let i=0;i<200;i++){const x=ri(minX,L.W-2)*TS+TS/2,y=ri(1,L.H-2)*TS+TS/2;if(!blk(L,x,y,18))return{x,y}}return{x:(L.W-6)*TS,y:L.H/2*TS}};
 // c=Piston block (stomp), s=Dynamo Hatch (ranged), x=Battery Buffer (explodes), b=Piston Array (boss, earthquakes)
 // ---- Balance de jefes. En waves el multiplicador de vida/dano SUBE con el tier (los jugadores escalan mas rapido que los enemigos y llegaban a one-shotear todo) ----
+// ---- Ranking global (lo calcula y guarda el server en leaderboard.json, el cliente no puede falsificarlo) ----
+const LB_FILE=path.join(__dirname,'leaderboard.json'),LB_MAX=25;
+let LB={};try{LB=JSON.parse(fs.readFileSync(LB_FILE,'utf8'))}catch(e){LB={}}
+let lbT=0;
+const lbSave=()=>{if(lbT)return;lbT=setTimeout(()=>{lbT=0;const tmp=LB_FILE+'.tmp';fs.writeFile(tmp,JSON.stringify(LB),err=>{if(err)return console.error('leaderboard',err);fs.rename(tmp,LB_FILE,e=>{if(e)console.error('leaderboard',e)})})},500)};
+function lbAdd(L,ps){ // tablas: 't' = Torre, 'w0'..'w6' = Waves por dificultad. Orden: mas wave/piso, y a igual wave, menos tiempo
+ const w=L.mode==='waves',fl=w?L.wv.n:L.floor;if(fl<(w?5:3))return;
+ const k=w?'w'+dfI(L):'t',b=LB[k]||(LB[k]=[]);
+ b.push({n:ps.map(p=>p.name),c:ps.map(p=>p.cls),fl,tm:Math.round(L.t/30),k:ps.reduce((a,p)=>a+(p.kills|0),0),m:L.mods||[],d:Date.now()});
+ b.sort((x,y)=>y.fl-x.fl||x.tm-y.tm);b.length=Math.min(b.length,LB_MAX);lbSave()}
 // ---- Modificadores de run: los elige el host en el lobby (hasta MAXM) ----
 // [id, nombre, descripcion, multiplicador de recompensa (scrap/xp), grupo, solo waves]
 const MODS=[
@@ -738,7 +749,7 @@ function tick(L){
    k:L.qk.map(q=>[Math.round(q.x),Math.round(q.y),Math.round(q.r),+q.g.toFixed(2)]),
    u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k,isp(d.it)]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life),k.f|0]),ss:(L.ss||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life)])});
   L.fx=[]}
- const conn=ps.filter(p=>!p.dc);if(conn.length&&!conn.some(p=>p.alive)){L.state='over';
+ const conn=ps.filter(p=>!p.dc);if(conn.length&&!conn.some(p=>p.alive)){L.state='over';try{lbAdd(L,ps)}catch(e){console.error(e)}
   bc(L,{t:'over',mode:L.mode,df:L.mode==='waves'?dfI(L):null,bk:L.bossK|0,mods:L.mods||[],mw:+(L.mrw||1).toFixed(2),fl:L.mode==='waves'?L.wv.n:L.floor,ti:L.ti,tm:Math.round(L.t/30),st:ps.map(p=>({id:p.id,name:p.name,kills:p.kills,lvl:p.lvl,tier:p.eqw.t,dmg:Math.round(p.dd||0),tk:Math.round(p.tk||0)}))});
   setTimeout(()=>{if(!lobbies.has(L.id))return;L.state='lobby';for(const p of [...L.players.values()])if(p.dc)dropP(L,p);for(const p of L.players.values())p.ready=false;pushLobby(L)},7000)}
 }

@@ -168,7 +168,7 @@ input:focus,select:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3p
    <div class="pn"><h2>JOIN BY CODE</h2><div style="display:flex;gap:8px"><input id="jc" maxlength="6" placeholder="Enter the 6-character code" style="margin:0" autocomplete="off" spellcheck="false"><button class="b p" id="jn">JOIN</button></div></div>
    <div class="pn" id="pf" style="margin-top:12px"></div>
   </div>
-  <div class="pn" id="lw"><h2><span class="live">LIVE LOBBIES</span><span class="bd o" id="lc" style="margin:0">0</span></h2><div id="ll"></div></div>
+  <div><div class="pn" id="lw"><h2><span class="live">LIVE LOBBIES</span><span class="bd o" id="lc" style="margin:0">0</span></h2><div id="ll"></div></div><div class="pn" id="lb" style="margin-top:12px"></div></div>
  </div>
  <div class="mfoot"><span><kbd>Enter</kbd>chat</span><span><kbd>K</kbd>controls</span><span><kbd>Esc</kbd>leave the match</span></div>
 </div></div>
@@ -696,6 +696,21 @@ let _mk='';
 function hudMods(){const el=$('#mdh');if(!el||!lob)return;const a=lob.mods||[],k=a.join(',');if(k===_mk)return;_mk=k;
  el.innerHTML=a.map(i=>{const m=MODS.find(x=>x[0]===i);return m?`<div style="color:${MG[m[4]][1]}">&#9670; ${esc(m[1])}</div>`:''}).join('')}
 const _osM=onSnap;onSnap=function(){_osM();hudMods()};
+</script>
+
+<script>
+// ---- Ranking global (se pide al server: /api/leaderboard) ----
+let lbB='w1';
+const lbOpts=[['t','Tower Ascent']].concat(DFC.map((d,i)=>['w'+i,'Waves \u00b7 '+d[0]]));
+function lbInit(){const el=$('#lb');if(!el)return;
+ el.innerHTML='<h2>GLOBAL LEADERBOARD</h2><select id="lbs">'+lbOpts.map(o=>`<option value="${o[0]}"${o[0]===lbB?' selected':''}>${o[1]}</option>`).join('')+'</select><div id="lbl"></div>';
+ $('#lbs').onchange=e=>{lbB=e.target.value;lbLoad()}}
+async function lbLoad(){const l=$('#lbl');if(!l)return;
+ try{const a=await(await fetch('/api/leaderboard?b='+lbB)).json(),t=lbB==='t'?'Floor':'Wave';
+  l.innerHTML=a.length?a.map((r,i)=>`<div class="row"><span><b style="color:${i<3?['#facc15','#cbd5e1','#d97706'][i]:'var(--tx)'}">#${i+1}</b> ${esc((r.n||[]).join(', '))}</span><span class="mu">${t} ${r.fl} &middot; ${fmtT(r.tm)}${r.m&&r.m.length?' &middot; '+r.m.length+' mod'+(r.m.length>1?'s':''):''}</span></div>`).join(''):
+   '<div class="lempty"><b>No records yet</b>Be the first on this board (minimum '+(lbB==='t'?'floor 3':'wave 5')+').</div>'}
+ catch(e){l.innerHTML='<div class="mu">Leaderboard unavailable.</div>'}}
+lbInit();lbLoad();setInterval(()=>{if($('#menu').classList.contains('on'))lbLoad()},30000);
 </script>
 <script>
 // ===== v7: zonas persistentes, aturdimiento y textos de poder =====
