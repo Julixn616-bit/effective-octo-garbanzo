@@ -371,7 +371,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!inGame||!snap)ret
  else if(k==='e'){const ns=sta(m[3],m[4]);if(ns==='forge')pk=pk==='forge'?null:'forge';else if(ns==='shop')pk=pk==='shop'?null:'shop'}
  rp(m)});
 const SP={},spr=(n,t)=>{const k=n+'_'+t;if(!SP[k]){const im=new Image();im.src='/sprites/'+k+'.png';SP[k]=im}return SP[k]};
-const BSP={},bspr=n=>{if(!BSP[n]){const im=new Image();im.src='/sprites/'+n+'.png';BSP[n]=im}return BSP[n]},bdraw=(im,x,y,w,h)=>{const iw=im.naturalWidth,ih=im.naturalHeight,n=ih>iw&&ih%iw===0?ih/iw:1,f=n>1?Math.floor(performance.now()/90)%n:0;c.drawImage(im,0,f*iw,iw,iw,x,y,w,h)},bossSpr=(e,t)=>e[1]==='b'&&(e[14]==='f'||e[14]==='u'||e[14]==='a'||e[14]==='r')?bspr({f:'furnace',u:'turbine',a:'assembly',r:'fusion'}[e[14]]):spr({c:'piston',s:'dynamo',x:'buffer',b:'pistonarray',m:'piston'}[e[1]],t);
+const BSP={},bspr=n=>{if(!BSP[n]){const im=new Image();im.src='/sprites/'+n+'.png';BSP[n]=im}return BSP[n]},bdraw=(im,x,y,w,h)=>{const iw=im.naturalWidth,ih=im.naturalHeight,n=ih>iw&&ih%iw===0?ih/iw:1,f=n>1?Math.floor(performance.now()/90)%n:0;c.drawImage(im,0,f*iw,iw,iw,x,y,w,h)},bossSpr=(e,t)=>e[1]==='b'&&(e[14]==='p'||e[14]==='f'||e[14]==='u'||e[14]==='a'||e[14]==='r')?bspr({p:'pistonarray',f:'furnace',u:'turbine',a:'assembly',r:'fusion'}[e[14]]):spr({c:'piston',s:'dynamo',x:'buffer',b:'pistonarray',m:'piston'}[e[1]],t);
 const _dr=draw,EN={s:'Dynamo Hatch',x:'Battery Buffer',b:'Piston Array',m:'ELITE PISTON'};
 draw=function(now){_dr(now);const W=cv.width,H=cv.height,v=fl.vend;
  if(shake>0){shake-=dt;cv.style.transform=`translate(${(Math.random()-.5)*10}px,${(Math.random()-.5)*10}px)`}else cv.style.transform='';
