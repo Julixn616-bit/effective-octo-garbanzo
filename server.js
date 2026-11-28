@@ -90,9 +90,9 @@ const TA=[['Boiler Plate',6,25,0],['Hazmat Containment Suit',5,20,8],['Exo Frame
 const TM=[['Vacuum Tube Capacitor',6,2,2,0],['Diode Array',3,4,0,0],['Resistor Network',0,0,3,4]]; // dmg%,crit%,EU/s,def
 const PB={w:50,a:45,m:56},TP={w:TW,a:TA,m:TM},GEAR={MAT};
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
-// Comida (drop al matar). f: 0=Small 30%, 1=Medium 67%, 2=Buffet 100% de la vida maxima
-const FOOD=[['Small',.30,'#86efac'],['Medium',.67,'#4ade80'],['Buffet',1,'#facc15']],FOOD_P=.08,FOOD_LOW=.15;
-const foodRoll=g=>{const r=Math.random(),w=g?[.3,.75]:[.6,.9];return r<w[0]?0:r<w[1]?1:2}; // normal 60/30/10, elite/jefe 30/45/25
+// Comida (drop al matar). f: 0=Small 30%, 1=Medium 67%, 2=Buffet 100%, 3=Cosmic Meatballs 100% + energia llena (de la vida maxima)
+const FOOD=[['Small',.30,'#86efac'],['Medium',.67,'#4ade80'],['Buffet',1,'#facc15'],['Cosmic Meatballs',1,'#c084fc',1]],FOOD_P=.08,FOOD_LOW=.15;
+const foodRoll=g=>{const r=Math.random(),w=g?[.3,.75,.97]:[.59,.89,.98];return r<w[0]?0:r<w[1]?1:r<w[2]?2:3}; // normal 59/30/9/2, elite/jefe 30/45/22/3
 let iid=0;const mk=(k,n,t,oc=0)=>({i:++iid,k,n,t,oc});
 const tr=ti=>Math.min(14,ti+(Math.random()<.15?1:0)); // 85% fase actual, 15% siguiente
 const roll=ti=>{const r=Math.random(),k=r<.4?'w':r<.75?'a':'m';return mk(k,ri(0,TP[k].length-1),tr(ti))};
@@ -425,7 +425,7 @@ function tick(L){
  const alive=ps.filter(p=>p.alive);
  for(const d of L.dr){d.life-=DT;for(const p of alive)if(p.alive&&p.inv.length<16&&near(p,d,30)){p.inv.push(d.it);d.life=0;send(p,{t:'toast',text:'Loot: '+nm(d.it)});sync(p);break}}
  L.dr=L.dr.filter(d=>d.life>0);
- if(L.hk&&L.hk.length){for(const k of L.hk){k.life-=DT;for(const p of alive)if(p.alive&&p.hp<p.mhp&&near(p,k,30)){const F=FOOD[k.f|0];p.hp=Math.min(p.mhp,p.hp+p.mhp*F[1]);k.life=0;fxT(L,p.x,p.y-26,F[0]+' +'+Math.round(F[1]*100)+'%',F[2]);L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,F[2]]);break}}L.hk=L.hk.filter(k=>k.life>0)}
+ if(L.hk&&L.hk.length){for(const k of L.hk){k.life-=DT;for(const p of alive)if(p.alive&&p.hp<p.mhp&&near(p,k,30)){const F=FOOD[k.f|0];p.hp=Math.min(p.mhp,p.hp+p.mhp*F[1]);if(F[3])p.eu=p.S.meu;k.life=0;fxT(L,p.x,p.y-26,F[0]+' +'+Math.round(F[1]*100)+'%'+(F[3]?' +EU':''),F[2]);L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,F[2]]);break}}L.hk=L.hk.filter(k=>k.life>0)}
  for(const u of L.tu){u.life-=DT;u.cd-=DT;if(u.cd>0)continue;let t=null,bd=380;
   for(const e of L.en)if(!e.dead){const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;t=e}}
   if(t){u.cd=.7;const a=Math.atan2(t.y-u.y,t.x-u.x);L.pr.push({x:u.x,y:u.y,vx:Math.cos(a)*500,vy:Math.sin(a)*500,d:u.d,own:u.own,life:.9,r:5,pierce:0,hit:new Set(),col:'#7dd3fc',pl:1,sl:2})}}

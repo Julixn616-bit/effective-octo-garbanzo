@@ -552,13 +552,17 @@ function drawNE(c,ty,x,y,r,a,cs,flash,al){
   if(ph!==null&&m[11]&&cur<ph-.5){hv.style.transition='none';hv.style.opacity='.9';void hv.offsetWidth;hv.style.transition='opacity .45s ease-out';hv.style.opacity='0';if(shake<.15)shake=.15;blink=.45}
   ph=m[11]?cur:null;
   document.getElementById('ks').innerHTML='<div class="r2"><span>KILLS <b>'+(m[30]||0)+'</b></span><span>DAMAGE DEALT <b>'+(m[31]||0)+'</b></span></div>'};
- const FC=['#86efac','#4ade80','#facc15'],FN=['small','medium','buffet'];FN.forEach(n=>spr('food',n));
+ const FC=['#86efac','#4ade80','#facc15','#c084fc'],FN=['small','medium','buffet'];FN.forEach(n=>spr('food',n));
+ // Cosmic Meatballs: sprites/cosmic_ballsmeat.png (16x32 = 2 frames de 16x16). Animacion de su .mcmeta: interpolate, frames [{0,48 ticks},{1,32 ticks}], 1 tick = 50ms
+ const CMI=spr('cosmic','ballsmeat'),CMF=[[0,48],[1,32]],CMT=CMF.reduce((s,f)=>s+f[1],0),CMC=document.createElement('canvas'),CMX=CMC.getContext('2d');CMC.width=CMC.height=16;
+ const cmFrame=now=>{let t=(now/50)%CMT;for(let i=0;i<CMF.length;i++){if(t<CMF[i][1])return[CMF[i][0],CMF[(i+1)%CMF.length][0],t/CMF[i][1]];t-=CMF[i][1]}return[0,0,0]};
+ const cmDraw=now=>{const[a,b,pr]=cmFrame(now),h=CMI.naturalWidth,n=Math.max(1,Math.floor(CMI.naturalHeight/h));CMX.clearRect(0,0,16,16);CMX.globalCompositeOperation='source-over';CMX.globalAlpha=1-pr;CMX.drawImage(CMI,0,Math.min(a,n-1)*h,h,h,0,0,16,16);CMX.globalCompositeOperation='lighter';CMX.globalAlpha=pr;CMX.drawImage(CMI,0,Math.min(b,n-1)*h,h,h,0,0,16,16);CMX.globalAlpha=1;CMX.globalCompositeOperation='source-over';return CMC}; // mezcla lineal entre frames (interpolate)
  const _d=draw;draw=function(now){_d(now);if(blink>0&&snap){blink-=dt;const o=sm.get(me);if(o&&Math.floor(blink/.06)%2===0){c.save();c.translate(Math.round(cv.width/2-cam.x*1.3),Math.round(cv.height/2-cam.y*1.3));c.scale(1.3,1.3);c.fillStyle='rgba(239,68,68,.55)';c.beginPath();c.arc(o.x,o.y,15,0,7);c.fill();c.restore()}}
   if(snap&&snap.h&&snap.h.length){c.save();c.translate(Math.round(cv.width/2-cam.x*1.3),Math.round(cv.height/2-cam.y*1.3));c.scale(1.3,1.3);
    const ox=Math.round(cv.width/2-cam.x*1.3),oy=Math.round(cv.height/2-cam.y*1.3);
-   for(const k of snap.h){if(k[2]<4&&Math.floor(now/150)%2)continue;const f=k[3]|0,pu=1+.12*Math.sin(now/180),im=spr('food',FN[f]);
+   for(const k of snap.h){if(k[2]<4&&Math.floor(now/150)%2)continue;const f=k[3]|0,pu=1+.12*Math.sin(now/180),im=f===3?(CMI.complete&&CMI.naturalWidth?cmDraw(now):null):spr('food',FN[f]),ok=!!im&&(im===CMC||(im.complete&&im.naturalWidth>0));
     c.fillStyle=FC[f];c.globalAlpha=.25;c.beginPath();c.arc(k[0],k[1],14*pu,0,7);c.fill();c.globalAlpha=1;
-    if(im.complete&&im.naturalWidth){c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.drawImage(im,Math.round(ox+k[0]*1.3)-16,Math.round(oy+k[1]*1.3)-16,32,32);c.restore()}
+    if(ok){c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.drawImage(im,Math.round(ox+k[0]*1.3)-16,Math.round(oy+k[1]*1.3)-16,32,32);c.restore()}
     else{c.fillStyle=FC[f];c.fillRect(k[0]-9,k[1]-9,18,18)}}
    c.restore()}};
 })();
