@@ -95,6 +95,8 @@ const FOOD=[['Small',.30,'#86efac'],['Medium',.67,'#4ade80'],['Buffet',1,'#facc1
 const foodRoll=g=>{const r=Math.random(),w=g?[.3,.75,.97]:[.59,.89,.98];return r<w[0]?0:r<w[1]?1:r<w[2]?2:3}; // normal 59/30/9/2, elite/jefe 30/45/22/3
 // Ranura de inventario: drop raro (0.5% normales, 1% elite/jefe). Cada jugador empieza con CAP0 ranuras y puede llegar a CAPMAX.
 const CAP0=16,CAPMAX=64,SLOT_P=.005,SLOT_PE=.01;
+// Cosmic Meatballs: se pueden comer con la vida llena; dan velocidad (x2 = +100%) y dano (x1.5 = +50%) durante COSMIC_T segundos (p.cb = segundos restantes)
+const COSMIC_T=30,COSMIC_SPD=2,COSMIC_DMG=1.5;
 let iid=0;const mk=(k,n,t,oc=0)=>({i:++iid,k,n,t,oc});
 const tr=ti=>Math.min(14,ti+(Math.random()<.15?1:0)); // 85% fase actual, 15% siguiente
 const roll=ti=>{const r=Math.random(),k=r<.4?'w':r<.75?'a':'m';return mk(k,ri(0,TP[k].length-1),tr(ti))};
@@ -107,7 +109,7 @@ function ser(it){if(!it)return null;const T=TP[it.k][it.n],s=sc_(it),r=Math.roun
  else if(it.k==='a'){ln=`DEF ${r(T[1]*s)} | HP +${r(T[2]*s)} | SPD ${T[3]>=0?'+':''}${T[3]}`;nx='+6% DEF / HP'}
  else{ln=`DMG +${r(T[1]*s)}% | CRIT +${r(T[2]*s)}% | EU/s +${r(T[3]*s)}${T[4]?' | DEF +'+r(T[4]*s):''}`;nx='+6% to all stats'}
  return{i:it.i,k:it.k,t:it.t,oc:it.oc,nm:nm(it),ln,nx,ic:it.k==='w'?T[6]:it.k==='a'?'🦺':'🔌',pr:price(it),sv:Math.floor(price(it)*.5),oc$:ocCost(it)}}
-const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*.06)*(p.S?p.S.dm:1)*(p.ov>0?p.of:1);
+const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*.06)*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1);
 function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*3,hp:N.vit*18,sp:1,eu:0,dm:1+N.ovc*.06,cr:(CL[p.cls].crit||0)*100+N.vlt*2.5,meu:100+N.vlt*10,cdr:N.vlt*.035,mv:N.plt*6,rg:N.vit*.45};
  if(a){const T=TA[a.n],s=sc_(a);S.df+=T[1]*s;S.hp+=T[2]*s;S.sp+=T[3]/100}
  if(m){const T=TM[m.n],s=sc_(m);S.dm+=T[1]*s/100;S.cr+=T[2]*s;S.eu+=T[3]*s;S.df+=T[4]*s}
@@ -116,7 +118,7 @@ function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*
 const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr});
 function startRun(L){
  L.floor=1;L.state='active';L.t=0;L.hk=[];
- for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},ql:1,rl:1,inv:[],cap:CAP0,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
+ for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,cb:0,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},ql:1,rl:1,inv:[],cap:CAP0,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
 
  if(L.mode==='waves')startWaves(L);else genFloor(L);
 }
@@ -463,14 +465,14 @@ function tick(L){
  L.t++;const ps=[...L.players.values()];
  for(const p of ps){if(!p.alive)continue;const i=p.in,c=CL[p.cls];
   const mx=(i.r?1:0)-(i.l?1:0),my=(i.d?1:0)-(i.u?1:0),m=Math.hypot(mx,my);
-  if(m){const s=(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*DT/m;mv(L,p,mx*s,my*s,13)}
-  p.cd-=DT;p.qcd-=DT;p.rcd-=DT;p.ov-=DT;if(p.fr>0){p.fr-=DT;p.qcd-=DT}if(p.pyT>0)p.pyT-=DT;p.eu=Math.min(p.S.meu,p.eu+(8+p.S.eu)*DT);if(p.sh>0){p.shT-=DT;if(p.shT<=0)p.sh=0}
+  if(m){const s=(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*DT/m;mv(L,p,mx*s,my*s,13)}
+  p.cd-=DT;p.qcd-=DT;p.rcd-=DT;p.ov-=DT;if(p.cb>0)p.cb-=DT;if(p.fr>0){p.fr-=DT;p.qcd-=DT}if(p.pyT>0)p.pyT-=DT;p.eu=Math.min(p.S.meu,p.eu+(8+p.S.eu)*DT);if(p.sh>0){p.shT-=DT;if(p.shT<=0)p.sh=0}
   p.hp=Math.min(p.mhp,p.hp+(.4+p.S.df*.02+p.S.rg)*DT);
   if(i.f&&p.cd<=0)fire(L,p,c,i.a||0)}
  const alive=ps.filter(p=>p.alive);
  for(const d of L.dr){d.life-=DT;for(const p of alive)if(p.alive&&p.inv.length<p.cap&&near(p,d,30)){p.inv.push(d.it);d.life=0;send(p,{t:'toast',text:'Loot: '+nm(d.it)});sync(p);break}}
  L.dr=L.dr.filter(d=>d.life>0);
- if(L.hk&&L.hk.length){for(const k of L.hk){k.life-=DT;for(const p of alive)if(p.alive&&p.hp<p.mhp&&near(p,k,30)){const F=FOOD[k.f|0];p.hp=Math.min(p.mhp,p.hp+p.mhp*F[1]);if(F[3])p.eu=p.S.meu;k.life=0;fxT(L,p.x,p.y-26,F[0]+' +'+Math.round(F[1]*100)+'%'+(F[3]?' +EU':''),F[2]);L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,F[2]]);break}}L.hk=L.hk.filter(k=>k.life>0)}
+ if(L.hk&&L.hk.length){for(const k of L.hk){k.life-=DT;for(const p of alive)if(p.alive&&(p.hp<p.mhp||FOOD[k.f|0][3])&&near(p,k,30)){const F=FOOD[k.f|0];p.hp=Math.min(p.mhp,p.hp+p.mhp*F[1]);if(F[3]){p.eu=p.S.meu;p.cb=COSMIC_T;send(p,{t:'toast',text:'Cosmic buff: +100% speed, +50% damage ('+COSMIC_T+'s)'})}k.life=0;fxT(L,p.x,p.y-26,F[0]+' +'+Math.round(F[1]*100)+'%'+(F[3]?' +EU':''),F[2]);L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,F[2]]);break}}L.hk=L.hk.filter(k=>k.life>0)}
  if(L.ss&&L.ss.length){for(const k of L.ss){k.life-=DT;for(const p of alive)if(p.alive&&p.cap<CAPMAX&&near(p,k,30)){p.cap++;k.life=0;send(p,{t:'toast',text:`Storage +1 slot (${p.cap})`});L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,'#38bdf8']);sync(p);break}}L.ss=L.ss.filter(k=>k.life>0)}
  for(const u of L.tu){u.life-=DT;u.cd-=DT;if(u.cd>0)continue;let t=null,bd=380;
   for(const e of L.en)if(!e.dead){const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;t=e}}
@@ -512,7 +514,7 @@ function tick(L){
  if(L.mode==='waves')waveTick(L);
  if(L.t%2===0){
   bc(L,{t:'s',pt:L.portal.on?1:0,fx:L.fx,wv:L.mode==='waves'?[L.wv.n,L.wv.st==='break'?1:0,L.wv.k,L.wv.tot,Math.ceil(Math.max(0,L.wv.t)),L.wv.bs,Math.ceil(L.wv.tot*.8)]:0,
-   p:ps.map(p=>[p.id,p.name,p.cls,Math.round(p.x),Math.round(p.y),+(p.in.a||0).toFixed(2),Math.round(p.hp),p.mhp,Math.round(p.eu),p.eqw.t,p.lvl,p.alive?1:0,Math.round(p.sh),p.scrap,Math.max(0,+p.qcd.toFixed(1)),Math.max(0,+p.rcd.toFixed(1)),p.eqw.t,p.eqa?p.eqa.t:0,p.S.dmg,Math.round(p.S.df),p.pts,p.ql,p.rl,Math.round(p.S.cr),p.S.meu,Math.round(p.xp),p.sp,p.eqw.n,p.skin|0,p.body|0,p.kills|0,Math.round(p.dd||0)]),
+   p:ps.map(p=>[p.id,p.name,p.cls,Math.round(p.x),Math.round(p.y),+(p.in.a||0).toFixed(2),Math.round(p.hp),p.mhp,Math.round(p.eu),p.eqw.t,p.lvl,p.alive?1:0,Math.round(p.sh),p.scrap,Math.max(0,+p.qcd.toFixed(1)),Math.max(0,+p.rcd.toFixed(1)),p.eqw.t,p.eqa?p.eqa.t:0,p.S.dmg,Math.round(p.S.df),p.pts,p.ql,p.rl,Math.round(p.S.cr),p.S.meu,Math.round(p.xp),p.sp,p.eqw.n,p.skin|0,p.body|0,p.kills|0,Math.round(p.dd||0),Math.max(0,+(p.cb||0).toFixed(1))]),
    e:L.en.map(e=>[e.id,e.ty,Math.round(e.x),Math.round(e.y),Math.round(e.hp),e.mhp,e.sl>0?1:0,e.bu>0?1:0,e.wu>0?1:0,e.r,e.st>0?1:0,e.cs|0,+(e.fa||0).toFixed(2),e.el?1:0,e.bk||0,e.ty==='b'?(e.bk==='u'?e.rpm:e.ph|0):0,e.ex>0?1:0]),
    b:L.pr.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),b.r,b.col]),
    bh:(L.hz||[]).map(h=>h.k==='w'?['w',Math.round(h.x),Math.round(h.y),h.r,+(1-h.t/h.max).toFixed(2)]:h.k==='f'?['f',Math.round(h.x),Math.round(h.y),h.r,+(h.life/h.max).toFixed(2)]:['g',Math.round(h.x),Math.round(h.y),Math.round(h.r),+h.g0.toFixed(2),h.n,h.hw]),

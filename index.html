@@ -73,6 +73,7 @@ input,select{background:#0a0e15;border:1px solid var(--ln);color:var(--tx);paddi
 <div id="game" class="scr" style="padding:0;overflow:hidden"><canvas id="cv"></canvas>
  <div id="hl" class="pn hud" style="left:12px;top:12px;width:290px"></div>
  <div id="sq" class="hud" style="left:12px;top:150px;width:290px"></div>
+ <div id="bf" class="hud hide" style="left:12px;bottom:12px;width:230px"></div>
  <div id="tt" class="pn hud" style="left:50%;top:10px;transform:translateX(-50%);white-space:nowrap"></div>
  <div id="bar" class="pn hud"></div><div id="pr" class="hud hide"></div><div id="ts"></div>
  <button id="xb" class="b" style="position:absolute;right:12px;top:50px;pointer-events:auto;z-index:4">&#8592; EXIT [ESC]</button>
@@ -564,6 +565,10 @@ function drawNE(c,ty,x,y,r,a,cs,flash,al){
  const CMI=spr('cosmic','ballsmeat'),CMF=[[0,48],[1,32]],CMT=CMF.reduce((s,f)=>s+f[1],0),CMC=document.createElement('canvas'),CMX=CMC.getContext('2d');CMC.width=CMC.height=16;
  const cmFrame=now=>{let t=(now/50)%CMT;for(let i=0;i<CMF.length;i++){if(t<CMF[i][1])return[CMF[i][0],CMF[(i+1)%CMF.length][0],t/CMF[i][1]];t-=CMF[i][1]}return[0,0,0]};
  const cmDraw=now=>{const[a,b,pr]=cmFrame(now),h=CMI.naturalWidth,n=Math.max(1,Math.floor(CMI.naturalHeight/h));CMX.clearRect(0,0,16,16);CMX.globalCompositeOperation='source-over';CMX.globalAlpha=1-pr;CMX.drawImage(CMI,0,Math.min(a,n-1)*h,h,h,0,0,16,16);CMX.globalCompositeOperation='lighter';CMX.globalAlpha=pr;CMX.drawImage(CMI,0,Math.min(b,n-1)*h,h,h,0,0,16,16);CMX.globalAlpha=1;CMX.globalCompositeOperation='source-over';return CMC}; // mezcla lineal entre frames (interpolate)
+ // Buffs de Cosmic Meatballs: panel abajo-izquierda; la barra baja con el tiempo restante (snap.p[32] = segundos restantes)
+ const BFT=30,BF=[['SPEED +100%','#22d3ee'],['DAMAGE +50%','#f97316']],bfEl=$('#bf');
+ bfEl.innerHTML=BF.map(([n,c],i)=>`<div class="pn" style="min-width:0;padding:5px 8px;margin-top:4px;border-left-color:${c}"><div class="r2"><span style="color:${c}">${n}</span><span id="bft${i}" class="mu"></span></div><div style="height:4px;background:#06080b;border:1px solid #1b2433;margin-top:3px"><i id="bfi${i}" style="display:block;height:100%;background:${c};opacity:.85;width:100%;transition:width .25s linear"></i></div></div>`).join('');
+ const _ob=onSnap;onSnap=function(){_ob();const m=snap&&snap.p&&snap.p.find(p=>p[0]===me),cb=m&&m[32]>0?m[32]:0;bfEl.classList.toggle('hide',!cb);if(cb)BF.forEach((_,i)=>{$('#bft'+i).textContent=Math.ceil(cb)+'s';$('#bfi'+i).style.width=Math.min(100,cb/BFT*100)+'%'})};
  const _d=draw;draw=function(now){_d(now);if(blink>0&&snap){blink-=dt;const o=sm.get(me);if(o&&Math.floor(blink/.06)%2===0){c.save();c.translate(Math.round(cv.width/2-cam.x*1.3),Math.round(cv.height/2-cam.y*1.3));c.scale(1.3,1.3);c.fillStyle='rgba(239,68,68,.55)';c.beginPath();c.arc(o.x,o.y,15,0,7);c.fill();c.restore()}}
   if(snap&&snap.h&&snap.h.length){c.save();c.translate(Math.round(cv.width/2-cam.x*1.3),Math.round(cv.height/2-cam.y*1.3));c.scale(1.3,1.3);
    const ox=Math.round(cv.width/2-cam.x*1.3),oy=Math.round(cv.height/2-cam.y*1.3);
