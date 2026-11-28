@@ -126,10 +126,12 @@ const free=(L,minX)=>{for(let i=0;i<200;i++){const x=ri(minX,L.W-2)*TS+TS/2,y=ri
 const NEWEN={k:{hp:55,dmg:14,spd:80,r:13},h:{hp:32,dmg:0,spd:68,r:12},v:{hp:75,dmg:0,spd:55,r:15}}; // k=Rammer (carga), h=Mender (cura), v=Summoner (invoca)
 const mkEn=(L,ty,pos)=>{const N=NEWEN[ty],W_=L.mode==='waves',B=ty==='b',M=ty==='m',sc=(1+L.ti*.55)*(1+L.lp*2)*(W_?1+((L.wv.n-1)%3)*.18:1),co=W_&&(B||M)?1+.6*(L.players.size-1):1,hp=Math.round((N?N.hp:B?700:M?260:ty==='s'?24:ty==='x'?20:40)*sc*co);return{id:++L.eid,ty,x:pos.x,y:pos.y,hp,mhp:hp,dmg:(N?N.dmg:B?16:M?14:ty==='s'?8:ty==='x'?30:10)*sc*.9,spd:N?N.spd+L.ti*1.5:B?70:M?85:ty==='s'?75:ty==='x'?120:90+L.ti*2,r:N?N.r:B?30:M?20:13,cd:rnd(0,1.5),cc:0,sk:rnd(1,3),wu:0,qt:4,sl:0,bu:0,tt:0}};
 // ---- Jefes: p=Piston Array, f=Electric Blast Furnace, u=Large Turbine. Para agregar uno nuevo: sumarlo a BK/BN, crear su Tick y su rama en tick() ----
-const BK=['p','f','u'],BN={p:'Piston Array',f:'Electric Blast Furnace',u:'Large Turbine'};
+const BK=['p','f','u','a','r'],BN={p:'Piston Array',f:'Electric Blast Furnace',u:'Large Turbine',a:'Assembly Line',r:'Fusion Reactor'};
 const mkBoss=(L,pos,bk)=>{const e=mkEn(L,'b',pos);e.bk=bk;
  if(bk==='f'){e.r=34;e.hp=e.mhp=Math.round(e.mhp*1.15);e.spd=44;e.ph=0;e.ig=2.5;e.vt=7}
  else if(bk==='u'){e.r=32;e.hp=e.mhp=Math.round(e.mhp*.95);e.spd=0;e.hx=pos.x;e.hy=pos.y;e.rpm=1;e.dir=1;e.rt=11;e.ex=0;e.xb=0;e.ry={a:rnd(0,6.28),n:2,st:2,ft:2,fr:0,h:new Map(),len:560}}
+ else if(bk==='a'){e.r=36;e.hp=e.mhp=Math.round(e.mhp*1.05);e.spd=0;e.hx=pos.x;e.hy=pos.y;e.as={st:0,t:3,T:3,i:0,q:0}}
+ else if(bk==='r'){e.r=34;e.hp=e.mhp=Math.round(e.mhp*1.1);e.spd=0;e.hx=pos.x;e.hy=pos.y;e.fu={a:rnd(0,6.28),n:4,R:105,st:0,t:5,h:new Map(),zr:520,zc:0,zt:.5,dir:1,ph:0,tm:0}}
  return e};
 const mkElite=(L,ty,pos)=>{const m=mkEn(L,ty,pos),co=L.mode==='waves'?1+.6*(L.players.size-1):1;m.el=1;m.hp=m.mhp=Math.round(m.mhp*6*co);m.dmg*=1.4;m.r=Math.round(m.r*1.45);m.spd*=.95;return m};
 function genFloor(L){
@@ -229,11 +231,49 @@ function turbineTick(L,e,t,bd,a,alive){
   for(let i=0;i<R.n;i++){const an=R.a+i*Math.PI*2/R.n,ca=Math.cos(an),sa=Math.sin(an),tp=dx*ca+dy*sa;
    if(tp>20&&tp<R.len&&Math.abs(-dx*sa+dy*ca)<20){hurtP(L,p,e.dmg*.8*(1+.12*(e.rpm-1)));R.h.set(p.id,.6);break}}}
  if(bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}}
-function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);if(p)p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
+
+// ---- Assembly Line: fabrica elites en orden (Rammer > Mender > Summoner). Solo recibe dano completo mientras ensambla ----
+const ASM_R=['k','h','v'],ASM_N={k:'RAMMER',h:'MENDER',v:'SUMMONER'},ASM_C={k:'#22d3ee',h:'#4ade80',v:'#a78bfa'};
+const asmDmg=(L,e,d)=>e.as.st===1?d:d*.08; // blindado fuera del ensamblaje
+function assemblyTick(L,e,t,bd,a,alive){
+ e.x=e.hx;e.y=e.hy;const A=e.as,ph=e.hp<e.mhp*.5?1:0;A.t-=DT;
+ if(A.st===0){
+  if(e.cd<=0){e.cd=ph?1.2:1.7;for(const s_ of[-.22,0,.22])eshot(L,e,a+s_,e.dmg*.8,300)}
+  if(A.t<=0){const mine=L.en.reduce((n,o)=>n+(o.mi===e.id&&!o.dead?1:0),0);
+   if(mine>=3){A.t=.5;if(!A.q){A.q=1;fxT(L,e.x,e.y-e.r-30,'OUTPUT FULL: kill the elites','#94a3b8')}}
+   else{A.q=0;A.st=1;A.T=A.t=ph?3.6:4.6;const ty=ASM_R[A.i%3];
+    fxT(L,e.x,e.y-e.r-30,'ASSEMBLING '+ASM_N[ty],ASM_C[ty]);fxT(L,e.x,e.y-e.r-46,'ARMOR OPEN','#fde047');L.fx.push(['r',Math.round(e.x),Math.round(e.y),90,ASM_C[ty]],['q'])}}}
+ else if(A.t<=0){
+  const ty=ASM_R[A.i%3];A.i++;A.st=0;A.T=A.t=ph?2.4:3.4;
+  const pos=openSpot(L,e.x,e.y+e.r+40),m=mkElite(L,ty,pos);m.mi=e.id;m.xr=1;L.en.push(m);
+  fxT(L,e.x,e.y-e.r-30,'ELITE '+ASM_N[ty]+' READY','#e2e8f0');fxT(L,e.x,e.y-e.r-46,'ARMOR CLOSED','#94a3b8');
+  L.fx.push(['r',Math.round(pos.x),Math.round(pos.y),60,ASM_C[ty]])}
+ if(bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}}
+// ---- Fusion Reactor: orbes orbitando que se lanzan; bajo el 50% falla la contencion y la zona segura se cierra ----
+function fusionTick(L,e,t,bd,a,alive){
+ e.x=e.hx;e.y=e.hy;const F=e.fu;F.tm+=DT;
+ if(!F.zc&&e.hp<e.mhp*.5){F.zc=1;F.ph=1;F.n=6;fxT(L,e.x,e.y-e.r-30,'CONTAINMENT FAILURE','#f472b6');bc(L,{t:'toast',text:'CONTAINMENT FAILURE: the safe zone is collapsing!'});L.fx.push(['r',Math.round(e.x),Math.round(e.y),180,'#f472b6'],['q'])}
+ const ph=F.ph,n=F.n;F.t-=DT;
+ for(const[k,v]of F.h)if(v-DT<=0)F.h.delete(k);else F.h.set(k,v-DT);
+ if(F.st<2){
+  F.a+=(1.4+.5*ph+(F.st===1?2.2:0))*F.dir*DT;F.R=105+48*Math.sin(F.tm*1.3);
+  if(F.st===0)for(const p of alive)if(p.alive&&!F.h.has(p.id))for(let i=0;i<n;i++){const an=F.a+i*2*Math.PI/n;
+   if(Math.hypot(p.x-(e.x+Math.cos(an)*F.R),p.y-(e.y+Math.sin(an)*F.R))<26){hurtP(L,p,e.dmg*.9);F.h.set(p.id,.7);break}}
+  if(F.t<=0){
+   if(F.st===0){F.st=1;F.t=.9;fxT(L,e.x,e.y-e.r-30,'PLASMA RELEASE','#f0abfc')}
+   else{const al=alive.filter(q=>q.alive);
+    for(let i=0;i<n;i++){const an=F.a+i*2*Math.PI/n,ox=e.x+Math.cos(an)*F.R,oy=e.y+Math.sin(an)*F.R,q=ph&&al.length?al[Math.floor(Math.random()*al.length)]:null,ag=q?Math.atan2(q.y-oy,q.x-ox):an;
+     L.pr.push({x:ox,y:oy,vx:Math.cos(ag)*270,vy:Math.sin(ag)*270,d:e.dmg*.8,life:2.6,r:7,col:'#f0abfc',pl:0})}
+    F.st=2;F.t=2.2;L.fx.push(['q'])}}}
+ else if(F.t<=0){F.st=0;F.t=ph?5:6;F.dir*=-1}
+ if(e.cd<=0){e.cd=ph?1.5:2.4;for(let k=-ph;k<=ph;k++)eshot(L,e,a+k*.2,e.dmg*.9,320)}
+ if(F.zc){F.zr=Math.max(200,F.zr-13*DT);F.zt-=DT;if(F.zt<=0){F.zt=.5;for(const p of alive)if(p.alive&&Math.hypot(p.x-e.x,p.y-e.y)>F.zr)hurtP(L,p,e.dmg*.5)}}
+ if(bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}}
+function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);if(p)p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
 function openSpot(L,x,y){if(!blk(L,x,y,10))return{x,y};for(let r=20;r<=140;r+=20)for(let k=0;k<8;k++){const a=k*Math.PI/4,nx=x+Math.cos(a)*r,ny=y+Math.sin(a)*r;if(!blk(L,nx,ny,10))return{x:nx,y:ny}}const al=[...L.players.values()].find(q=>q.alive);return al?{x:al.x,y:al.y}:{x,y}}
 function kill(L,e,p){
  if(e.mi){if(p)p.kills++;return}
- const sp_=openSpot(L,e.x,e.y);if(e.ty==='b')L.hz=[];
+ const sp_=openSpot(L,e.x,e.y);if(e.ty==='b')L.hz=[];if(e.bk==='a')for(const o of L.en)if(o.mi===e.id)o.dead=1;
  const B=e.ty==='b',M=e.ty==='m'||!!e.el,sc=Math.ceil((3+L.ti*1.5)*(B?12:M?5:1));if(p)p.kills++;
  {const low=[...L.players.values()].some(q=>q.alive&&q.hp<q.mhp*.4),nh=B?3:M?1:Math.random()<(low?FOOD_LOW:FOOD_P)?1:0; // comida: 8% (15% si alguien esta bajo 40% de vida), elite/mini-jefe 100%, jefe x3
   for(let n=nh;n--;)(L.hk=L.hk||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:15,f:foodRoll(B||M)})}
@@ -383,7 +423,7 @@ function spawnE(L,ty,el,xr,bk){
  const al=[...L.players.values()].filter(p=>p.alive),pts=SPAWN.slice().sort(()=>Math.random()-.5);
  const s=pts.find(q=>al.every(p=>Math.hypot(p.x-q.x,p.y-q.y)>380))||pts.sort((a,b)=>Math.min(...al.map(p=>Math.hypot(p.x-b.x,p.y-b.y)))-Math.min(...al.map(p=>Math.hypot(p.x-a.x,p.y-a.y))))[0];
  let pos={x:s.x+rnd(-45,45),y:s.y+rnd(-45,45)};if(blk(L,pos.x,pos.y,16))pos={x:s.x,y:s.y};
- if(ty==='b'&&bk==='u')pos={x:ANW*TS/2,y:AN*TS/2};const nm_=el?mkElite(L,ty,pos):ty==='b'?mkBoss(L,pos,bk||'p'):mkEn(L,ty,pos);if(xr)nm_.xr=1;L.en.push(nm_);L.fx.push(['r',Math.round(pos.x),Math.round(pos.y),ty==='b'||el?70:34,ty==='b'||ty==='m'||el?'#ef4444':'#fbbf24']);
+ if(ty==='b'&&(bk==='u'||bk==='a'||bk==='r'))pos={x:ANW*TS/2,y:AN*TS/2};const nm_=el?mkElite(L,ty,pos):ty==='b'?mkBoss(L,pos,bk||'p'):mkEn(L,ty,pos);if(xr)nm_.xr=1;L.en.push(nm_);L.fx.push(['r',Math.round(pos.x),Math.round(pos.y),ty==='b'||el?70:34,ty==='b'||ty==='m'||el?'#ef4444':'#fbbf24']);
 }
 function waveTick(L){
  const w=L.wv;
@@ -448,6 +488,8 @@ function tick(L){
   if(e.ty==='k'&&rammerTick(L,e,t,bd,a,alive))continue;
   if(e.ty==='b'&&e.bk==='f'){furnaceTick(L,e,t,bd,a,sp,alive);continue}
   if(e.ty==='b'&&e.bk==='u'){turbineTick(L,e,t,bd,a,alive);continue}
+  if(e.ty==='b'&&e.bk==='a'){assemblyTick(L,e,t,bd,a,alive);continue}
+  if(e.ty==='b'&&e.bk==='r'){fusionTick(L,e,t,bd,a,alive);continue}
   if(e.ty==='s'){const s=bd>240?1:bd<150?-1:0;mv(L,e,Math.cos(a)*sp*s,Math.sin(a)*sp*s,e.r*.8);if(e.cd<=0&&bd<460){e.cd=e.el?1.3:1.7;eshot(L,e,a,e.dmg,260);if(e.el){eshot(L,e,a-.2,e.dmg,260);eshot(L,e,a+.2,e.dmg,260)}}}
   else if(e.wu>0){e.wu-=DT;if(e.wu<=0){for(const p of alive)if(p.alive&&near(p,e,103))hurtP(L,p,e.dmg*1.8);L.fx.push(['r',Math.round(e.x),Math.round(e.y),90,'#a16207'],['q'])}}
   else{
@@ -469,6 +511,8 @@ function tick(L){
    b:L.pr.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),b.r,b.col]),
    bh:(L.hz||[]).map(h=>h.k==='w'?['w',Math.round(h.x),Math.round(h.y),h.r,+(1-h.t/h.max).toFixed(2)]:h.k==='f'?['f',Math.round(h.x),Math.round(h.y),h.r,+(h.life/h.max).toFixed(2)]:['g',Math.round(h.x),Math.round(h.y),Math.round(h.r),+h.g0.toFixed(2),h.n,h.hw]),
    ry:L.en.filter(e=>e.ry&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),+e.ry.a.toFixed(3),e.ry.n,e.ry.st,e.ry.len,+e.ry.fr.toFixed(2)]),
+   as:L.en.filter(e=>e.as&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),e.as.st,+(e.as.st===1?1-e.as.t/e.as.T:0).toFixed(2),e.as.i%3,e.as.q|0,e.r]),
+   fu:L.en.filter(e=>e.fu&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),+e.fu.a.toFixed(3),e.fu.st===2?0:e.fu.n,Math.round(e.fu.R),e.fu.st,Math.round(e.fu.zr),e.fu.zc]),
    k:L.qk.map(q=>[Math.round(q.x),Math.round(q.y),Math.round(q.r),+q.g.toFixed(2)]),
    u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life),k.f|0])});
   L.fx=[]}
