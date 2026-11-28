@@ -830,12 +830,81 @@ function fxTxt(f){const[k,n,o,v]=f,sg=x=>(x>0?'+':'')+x;
  if(o==='*')return pre+(TFL[n]||n)+' '+sg(Math.round((v-1)*100))+'%';
  return pre+(TFL[n]||n)+' '+(TFR.has(n)?sg(Math.round(v*100))+'%':sg(v)+(TSEC.has(n)?'s':''))}
 const fxGood=f=>{const[k,n,o,v]=f,d=o==='*'?v-1:v,inv=k!=='s'&&(n==='cd'||n==='eu'||n==='charge');return inv?d<0:d>0};
-function treeHTML(m){const C=CL[m[2]],T=C&&C.tree;if(!T||!ME)return'';const lv=m[10],ch=ME.pk||[];
- const row=(pair,i)=>{const need=(i+1)*5,done=ch[i]!==undefined,open=!done&&i===ch.length&&lv>=need;
-  const card=(o,j)=>{const on=done&&ch[i]===j,off=done&&!on,lk=!done&&!open;
-   return `<div class="card" style="cursor:default;margin:0;${on?'border-color:var(--or);background:#1a1308;':''}opacity:${off?.4:lk?.55:1}"><b>${esc(o.n)}</b>${on?'<span class="bd g">ACTIVE</span>':''}<div style="margin:6px 0;line-height:1.6">${o.fx.map(f=>`<div style="color:${fxGood(f)?'#4ade80':'#f87171'}">${esc(fxTxt(f))}</div>`).join('')}</div>${open?btn('SELECT',`sd({t:'pk',v:${j}})`):''}</div>`};
-  return `<div style="display:grid;grid-template-columns:74px 1fr 1fr;gap:8px;margin-bottom:8px;align-items:stretch"><div class="pn" style="padding:8px;text-align:center;border-left-color:${done?'#4ade80':open?'var(--or)':'#475569'}"><b>LV ${need}</b><div class="mu" style="font-size:10px;margin-top:4px">${done?'DONE':open?'CHOOSE':'LOCKED'}</div></div>${card(pair[0],0)}${card(pair[1],1)}</div>`};
- return `<h2 style="margin-top:14px">SKILL TREE <span><span class="bd o">${ch.length}/${T.length} CHOSEN</span></span></h2><div class="mu" style="margin-bottom:8px">Pick one of two upgrades every 5 levels (5, 10, 15, 20, 25). Every upgrade has a small trade-off. Choices are permanent for this run.</div>`+T.map(row).join('')}
+const rsOK=m=>!!(sta(m[3],m[4])||(snap&&snap.wv&&snap.wv[1]));
+(function(){const st=document.createElement('style');st.textContent=`
+.tr{margin-top:16px;border-top:1px solid var(--ln);padding-top:12px}
+.tr-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.tr-h>b{font-size:15px;letter-spacing:.16em;color:var(--ac)}
+.tr-p{display:inline-flex;align-items:center}.tr-p i{display:inline-block;width:9px;height:9px;transform:rotate(45deg);border:1px solid var(--ac);margin:0 5px}.tr-p i.on{background:var(--ac);box-shadow:0 0 8px var(--ac)}.tr-p .mu{margin-left:6px}
+.tr-sub{color:var(--mu);font-size:11px;line-height:1.6;margin-bottom:12px}
+.tg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.tc{position:relative}
+.tn{position:relative;height:30px;display:flex;align-items:center;justify-content:center}
+.tn::before,.tn::after{content:"";position:absolute;top:50%;height:2px;margin-top:-1px;background:#243148}
+.tn::before{left:-6px;right:50%}.tn::after{left:50%;right:-6px}
+.tc:first-child .tn::before,.tc:last-child .tn::after{display:none}
+.tc.lf .tn::before,.tc.rt .tn::after{background:var(--ac);box-shadow:0 0 6px var(--ac)}
+.tn span{position:relative;z-index:1;padding:3px 12px;font-weight:bold;font-size:12px;letter-spacing:.08em;background:#0b1019;border:1px solid #33425c;color:#94a3b8}
+.tc.done .tn span{background:var(--ac);border-color:var(--ac);color:#07090d}
+.tc.open .tn span{border-color:var(--ac);color:var(--ac);animation:skp 1s ease-in-out infinite}
+.ts{text-align:center;font-size:10px;letter-spacing:.08em;color:var(--mu);margin:2px 0 4px}
+.tc.open .ts{color:var(--ac)}.tc.done .ts{color:#4ade80}
+.tcd{background:#0a0e15;border:1px solid var(--ln);border-top:3px solid #2a3750;padding:9px 10px;margin-top:8px;display:flex;flex-direction:column;gap:7px;min-height:158px;transition:border-color .15s,background .15s,box-shadow .15s}
+.tc.open .tcd{border-top-color:var(--ac)}
+.tc.open .tcd:hover{background:#0d131d;box-shadow:0 0 0 1px var(--ac),0 0 16px rgba(255,255,255,.05)}
+.tcd.on{border-color:var(--ac);border-top-color:var(--ac);background:linear-gradient(180deg,rgba(255,255,255,.07),#0a0e15 70%)}
+.tcd.off{opacity:.32;filter:grayscale(.8)}
+.tc.lock .tcd{opacity:.5}
+.tg2{display:flex;gap:4px;min-height:14px}.tg2 span{font-size:9px;letter-spacing:.06em;border:1px solid;padding:0 5px}
+.tcd h4{font-size:12px;letter-spacing:.03em;margin:0;line-height:1.35;color:var(--tx)}.tcd h4 .bd{margin:0 0 0 6px}
+.fxs{display:flex;flex-direction:column;gap:3px}
+.fx{font-size:11px;padding:2px 6px;border-left:2px solid;background:rgba(255,255,255,.035)}
+.fx.g{color:#4ade80;border-color:#4ade80}.fx.b{color:#f87171;border-color:#f87171}
+.tf{margin-top:auto;font-size:10px;letter-spacing:.08em}.tf .b{width:100%}
+@media(max-width:760px){.tg{grid-template-columns:1fr}.tn::before,.tn::after{display:none}.tcs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tcd{margin-top:0;min-height:0}.tn{justify-content:flex-start}}
+`;document.head.appendChild(st)})();
+const TG={q:['Q','#38bdf8'],r:['R','#f59e0b'],s:['STAT','#94a3b8']};
+function treeHTML(m){const C=CL[m[2]],T=C&&C.tree;if(!T||!ME)return'';
+ const lv=m[10],ch=ME.pk||[],ac=CC[m[2]]||'#f59e0b',n=ch.length,nxt=n<T.length?(n+1)*5:0,cost=ME.rc||0,can=rsOK(m);
+ const card=(o,i,j,st)=>{const on=st==='done'&&ch[i]===j,off=st==='done'&&!on,
+   tags=[...new Set(o.fx.map(f=>f[0]))].map(k=>`<span style="color:${TG[k][1]};border-color:${TG[k][1]}">${TG[k][0]}</span>`).join('');
+  return `<div class="tcd${on?' on':''}${off?' off':''}"><div class="tg2">${tags}</div><h4>${esc(o.n)}${on?'<span class="bd g">ACTIVE</span>':''}</h4><div class="fxs">${o.fx.map(f=>`<div class="fx ${fxGood(f)?'g':'b'}">${esc(fxTxt(f))}</div>`).join('')}</div><div class="tf">${st==='open'?btn('SELECT',`sd({t:'pk',v:${j}})`):on?'<span style="color:#4ade80">CHOSEN</span>':off?'<span class="mu">NOT TAKEN</span>':'<span class="mu">LOCKED</span>'}</div></div>`};
+ const cols=T.map((pair,i)=>{const need=(i+1)*5,done=ch[i]!==undefined,open=!done&&i===n&&lv>=need,st=done?'done':open?'open':'lock',
+   lab=done?'DONE':open?'CHOOSE ONE':lv>=need?'PICK PREVIOUS FIRST':(need-lv)+' LEVEL'+(need-lv>1?'S':'')+' TO GO';
+  return `<div class="tc ${st}${i>0&&ch[i-1]!==undefined?' lf':''}${done?' rt':''}"><div class="tn"><span>LV ${need}</span></div><div class="ts">${lab}</div><div class="tcs">${card(pair[0],i,0,st)}${card(pair[1],i,1,st)}</div></div>`}).join('');
+ return `<div class="tr" style="--ac:${ac}"><div class="tr-h"><b>SKILL TREE</b><span class="tr-p">${T.map((_,i)=>`<i class="${ch[i]!==undefined?'on':''}"></i>`).join('')}<span class="mu">${n}/${T.length} CHOSEN</span></span>${btn(`RESPEC (${cost} SCRAP)`,"sd({t:'rpk'})",!n||m[13]<cost||!can)}</div><div class="tr-sub">${nxt?(lv>=nxt?'<span style="color:var(--or)">A choice is available: pick one upgrade.</span>':'Next choice at LV '+nxt+' (you are LV '+lv+').'):'All choices made.'} One of two upgrades every 5 levels, each with a small trade-off. Respec at the Forge, the Vendor or during a wave break.</div><div class="tg">${cols}</div></div>`}
 const _panelHTML=panelHTML;panelHTML=function(m){return _panelHTML(m)+treeHTML(m)};
+// indicador en pantalla: 5 casillas (niveles 5/10/15/20/25) con la mejora elegida, la que toca elegir (parpadea) o bloqueada
+(function(){
+ const st=document.createElement('style');
+ st.textContent='#skb{display:flex;gap:6px;max-width:96vw;flex-wrap:wrap;justify-content:center}'
+  +'.skc{background:rgba(11,16,25,.9);border:1px solid #243148;border-left:3px solid #475569;padding:3px 8px;font-size:10px;letter-spacing:.04em;max-width:132px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#64748b}'
+  +'.skc b{color:#94a3b8;margin-right:5px}.skc.dn{color:#e6ebf2}.skc.dn b{color:var(--or)}'
+  +'.skc.op{color:#fbbf24;border-color:var(--or);border-left-color:var(--or);animation:skp 1s ease-in-out infinite}'
+  +'@keyframes skp{50%{box-shadow:0 0 0 1px var(--or),0 0 14px rgba(245,158,11,.45)}}'
+  +'@media(prefers-reduced-motion:reduce){.skc.op{animation:none}}';
+ document.head.appendChild(st);
+ $('#game').insertAdjacentHTML('beforeend','<div id="skb" class="hud hide" style="left:50%;bottom:122px;transform:translateX(-50%)"></div>');
+ let last='';
+ const _osK=onSnap;onSnap=function(){_osK();const el=$('#skb'),m=snap&&snap.p&&snap.p.find(p=>p[0]===me),T=m&&CL[m[2]]&&CL[m[2]].tree;
+  if(!el||!T||!ME||!inGame){if(el)el.classList.add('hide');return}
+  const ch=ME.pk||[],lv=m[10],col=CC[m[2]]||'#f59e0b';
+  const h=T.map((pair,i)=>{const need=(i+1)*5,done=ch[i]!==undefined,open=!done&&i===ch.length&&lv>=need;
+   return done?`<div class="skc dn" style="border-left-color:${col}"><b>L${need}</b>${esc(pair[ch[i]].n)}</div>`:open?`<div class="skc op"><b>L${need}</b>CHOOSE [${esc(KD('matrix'))}]</div>`:`<div class="skc"><b>L${need}</b>locked</div>`}).join('');
+  if(h!==last){last=h;el.innerHTML=h}
+  el.classList.remove('hide')};
+})();
+</script>
+<script>
+// ===== READY: el host solo puede lanzar cuando todos los demas estan listos (el host cuenta como listo) =====
+(function(){
+ const _rlR=renderLobby;renderLobby=function(){
+  lob.players.forEach(p=>{if(p.id===lob.host)p.ready=true}); // solo para mostrar: el host siempre esta listo
+  _rlR();
+  const L=lob,host=L.host===me,w=L.players.filter(p=>p.id!==L.host&&!p.ready).length;
+  $('#go').disabled=!host||w>0;
+  $('#go').textContent=!host?'WAITING FOR HOST...':w?'WAITING FOR '+w+' PLAYER'+(w>1?'S':'')+' TO BE READY':'LAUNCH EXPEDITION';
+  $('#rd').disabled=host;if(host)$('#rd').textContent='YOU ARE THE HOST'}
+})();
 </script>
 </body></html>

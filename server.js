@@ -75,9 +75,9 @@ function onMsg(L,p,m){
  else if(m.t==='skin'){p.skin=Math.max(0,Math.min(27,m.v|0));p.body=Math.max(0,Math.min(31,m.b|0))}
  else if(m.t==='ready'&&L.state==='lobby'){p.ready=!p.ready;pushLobby(L)}
  else if(m.t==='mode'&&L.host===p.id&&L.state==='lobby'&&(m.v==='tower'||m.v==='waves')){L.mode=m.v;pushLobby(L)}
- else if(m.t==='start'&&L.host===p.id&&L.state==='lobby')startRun(L);
+ else if(m.t==='start'&&L.host===p.id&&L.state==='lobby'){const w=[...L.players.values()].filter(q=>q.id!==L.host&&!q.ready).length;if(w)send(p,{t:'toast',text:`Waiting for ${w} player${w>1?'s':''} to be ready.`});else startRun(L)}
  else if(m.t==='in'&&L.state==='active'){const a=+m.a;p.in={u:!!m.u,d:!!m.d,l:!!m.l,r:!!m.r,f:!!m.f,a:Number.isFinite(a)?a:0}}
- else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
+ else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='rpk')respec(L,p);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
 }
 
 // ---- Reglas del juego ----
@@ -237,7 +237,7 @@ function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*
  if(w)S.cr+=TW[w.n][4]+w.oc*.8;
  (p.pk||[]).forEach((c,i)=>{const o=CL[p.cls].tree[i]&&CL[p.cls].tree[i][c];if(o)for(const f of o.fx)if(f[0]==='s')S[f[1]]+=f[3]});
  p.S=S;p.mhp=Math.round((CL[p.cls].hp+S.hp)*(1+(p.lvl-1)*(CL[p.cls].hg||.08)));p.hp=Math.min(p.mhp,(p.hp||0)+p.mhp-o);S.dmg=Math.round(dmgOf(p)*TW[w.n][2]*(CL[p.cls].wm||1))}
-const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr,pk:p.pk||[],qa:aOf(p,'q'),ra:aOf(p,'r')});
+const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr,pk:p.pk||[],rc:respecCost(p),qa:aOf(p,'q'),ra:aOf(p,'r')});
 function startRun(L){
  L.floor=1;L.state='active';L.t=0;L.hk=[];
  for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,cb:0,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},pk:[],ql:1,rl:1,inv:[],cap:CAP0,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
@@ -525,6 +525,12 @@ function aOf(p,k){const b=CL[p.cls][k];let a=null;
  return a||b}
 // elegir la opcion c (0 o 1) del siguiente escalon: 1 escalon cada PK_LV niveles, maximo PK_N
 function pickSkill(p,c){c=c|0;if(c!==0&&c!==1)return;const n=(p.pk||[]).length;if(n>=PK_N||p.lvl<(n+1)*PK_LV)return;p.pk.push(c);refresh(p);sync(p)}
+// Respec: borra las elecciones del arbol. Cuesta scrap (RESPEC_COST por eleccion hecha) y solo se puede en la Forge, el Vendor o entre waves
+const RESPEC_COST=400,respecCost=p=>RESPEC_COST*(p.pk||[]).length;
+function respec(L,p){const n=(p.pk||[]).length,T=x=>send(p,{t:'toast',text:x});if(!n)return;
+ if(!(near(p,L.forge,110)||near(p,L.vend,110)||(L.mode==='waves'&&L.wv&&L.wv.st==='break')))return T('Respec at the Forge, the Vendor or during a wave break.');
+ const c=respecCost(p);if(p.scrap<c)return T(`Need ${c} scrap.`);
+ p.scrap-=c;p.pk=[];refresh(p);sync(p);T('Skill choices reset. Pick again.')}
 function use(L,p){const g=L.portal;if(g.on&&near(p,g,80)){L.floor++;genFloor(L)}}
 function spend(p,v){if(p.sp>0&&p.nr[v]!==undefined&&p.nr[v]<10){p.nr[v]++;p.sp--;refresh(p);sync(p)}}
 const SL={w:'eqw',a:'eqa',m:'eqm'};
