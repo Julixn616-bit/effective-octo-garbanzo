@@ -105,13 +105,25 @@ const CL={
   r:{n:'Seismic Slam',d:'Ground slam that stuns and hurls enemies away, followed by a bigger aftershock.',cd:15,eu:45,r:200,m:1,slow:2.5,col:'#b45309',waves:[[0,1,2.2,1,60],[.55,1.5,1,.5,130]]}},
  marksman:{name:'Railgun Marksman',role:'Long-range Piercing',hp:90,spd:190,dmg:33,rate:.7,kind:'rail',pspd:900,wm:.303,hg:.05,dg:.075,
   q:{n:'Piercing Shot',d:'Beam that pierces everything in line; each enemy hit takes 20% more. Hit 3 or more to refund 2s of cooldown.',cd:6,eu:30,line:700,m:3,ramp:.2,kb:40},
-  r:{n:'Rail Lance',d:'Locks on for 0.8s, then fires a devastating lance that stuns and punches enemies back.',cd:18,eu:50,line:1100,m:6,charge:.8,stun:1.2,kb:90}}
+  r:{n:'Rail Lance',d:'Locks on for 0.8s, then fires a devastating lance that stuns and punches enemies back.',cd:18,eu:50,line:1100,m:6,charge:.8,stun:1.2,kb:90}},
+ sapper:{name:'Demolition Sapper',role:'Explosives / Zone Burst',hp:115,spd:190,dmg:9,rate:.55,kind:'spread',pspd:380,
+  q:{n:'Remote Charge',d:'Plants a charge ahead of you. After 1s it detonates, knocking enemies back and stunning them briefly.',cd:7,eu:30,r:110,m:3,kb:70,stun:.4,dist:170,x:'charge',col:'#fb923c'},
+  r:{n:'Carpet Bomb',d:'A line of blasts marches forward in the direction you aim, stunning whatever it catches.',cd:15,eu:45,r:90,m:1.3,kb:30,stun:.3,n5:5,x:'carpet',col:'#facc15'}},
+ warden:{name:'Aegis Warden',role:'Ally Shields / Crowd Control',hp:155,spd:185,dmg:11,rate:.38,kind:'melee',range:72,
+  q:{n:'Aegis Pulse',d:'Shockwave that pushes enemies away and shields every ally nearby.',cd:7,eu:30,r:150,m:1.2,kb:90,sh:40,col:'#2dd4bf'},
+  r:{n:'Fortress Protocol',d:'Taunts enemies and gives every ally in range a big shield for 6s.',cd:18,eu:45,r:280,m:.5,sh:120,taunt:1,slow:1.5,col:'#fbbf24'}},
+ toxicologist:{name:'Naquadah Toxicologist',role:'Poison / Attrition',hp:105,spd:195,dmg:8,rate:.2,kind:'bolt',pspd:520,
+  q:{n:'Fission Cloud',d:'Throws a radioactive cloud ahead of you that poisons and slows everything inside for 5s.',cd:7,eu:30,r:130,m:.7,slow:.8,dist:150,x:'rad',col:'#a3e635'},
+  r:{n:'Meltdown',d:'Detonates a reactor core at your feet: heavy damage, a hard slow and a huge radiation field that lingers.',cd:16,eu:45,r:230,m:2,slow:2.5,dist:0,zt:7,x:'rad',col:'#84cc16'}},
+ dancer:{name:'Turbine Dancer',role:'Mobile Melee / Whirl',hp:115,spd:215,dmg:14,rate:.6,kind:'melee',range:70,
+  q:{n:'Spin Dash',d:'Dash forward and slam into the ground where you land, damaging and shoving everything around you.',cd:6,eu:25,blink:190,r:95,m:1.8,kb:60,col:'#f472b6'},
+  r:{n:'Whirlwind',d:'Spin for about a second, releasing pulses that follow you while you move faster.',cd:15,eu:40,r:130,m:.7,buff:4,bf:1.25,me:1,follow:1,col:'#f9a8d4',waves:[[0,.7,.7,0,20],[.3,.85,.7,0,20],[.6,1,.9,0,20],[.9,1.15,1.1,.5,60]]}}
 };
 for(const k in CL)for(const x of['q','r'])if(CL[k][x].r)CL[k][x].r=Math.round(CL[k][x].r*.8); // areas circulares -20%
 const MAT=['Bronze','Steel','Aluminium','Stainless Steel','Titanium','Tungstensteel','HSS-S','Naquadah','Duranium','Neutronium','Infinity','Draconium','Awakened Draconium','Chaos','Cosmic'];
 // name,kind,dmgMult,cooldown,crit%,tag,icon
 const TW=[['Impact Wrench','arc',1.1,.38,6,'MELEE_ARC','🔧'],['Turbine Disc','disc',.95,.6,10,'BOOMERANG_DISC','💿'],['Pressurized Buzzsaw','saw',.55,.25,10,'SAW_SPIN','⚙️'],['Arc Coil','bolt',.8,.2,5,'ARC_BOLT','⚡'],['Rail Rifle','rail',2.2,.7,12,'RAIL_PIERCE','🔫'],['Thermal Scattergun','spread',.4,.55,4,'SPREAD_FIRE','🔥'],['Piston Hammer','hammer',2.6,1,8,'HEAVY_SLAM','🔨']];
-const START={vanguard:0,technomancer:3,machinist:1,medic:3,pyromancer:5,striker:2,juggernaut:6,marksman:4}; // arma inicial de cada clase
+const START={vanguard:0,technomancer:3,machinist:1,medic:3,pyromancer:5,striker:2,juggernaut:6,marksman:4,sapper:5,warden:0,toxicologist:3,dancer:1}; // arma inicial de cada clase
 for(const k in CL){CL[k].w=START[k]??0;CL[k].wn=TW[CL[k].w][0]}
 // ---- Arbol de habilidades: cada 5 niveles (5/10/15/20/25) se elige 1 de 2 mejoras chicas, cada una con su costo. ----
 // fx = [que, campo, operacion, valor]. 'q'/'r' modifican esa habilidad (campos de CL: cd, eu, r, m, chain, stun...), 's' modifica stats del jugador. '*' multiplica, '+' suma.
@@ -165,7 +177,31 @@ const TREE={
   [tO('Heavy Slug',tQ('m','*',1.2),tQ('eu','+',5)),tO('Long Barrel',tQ('line','+',200),tQ('cd','*',1.1))],
   [tO('Fast Lock',tR('charge','+',-.2),tR('m','*',.9)),tO('Heavy Lance',tR('m','*',1.2),tR('cd','*',1.1))],
   [tO('Scope',tS('cr','+',5),tS('mv','+',6),tS('hp','+',-10)),tO('Kevlar',tS('df','+',4),tS('hp','+',10),tS('mv','+',-8))],
-  [tO('Concussive Lance',tR('stun','+',.6),tR('kb','+',40),tR('cd','*',1.1)),tO('Rapid Fire',tQ('cd','*',.8),tQ('eu','+',5),tQ('m','*',.9))]]
+  [tO('Concussive Lance',tR('stun','+',.6),tR('kb','+',40),tR('cd','*',1.1)),tO('Rapid Fire',tQ('cd','*',.8),tQ('eu','+',5),tQ('m','*',.9))]],
+ sapper:[
+  [tO('Bigger Charge',tQ('r','*',1.2),tQ('cd','*',1.1)),tO('Light Charge',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Concussion',tQ('stun','+',.3),tQ('eu','+',5)),tO('Shaped Charge',tQ('m','*',1.2),tQ('kb','+',-30))],
+  [tO('Longer Run',tR('n5','+',2),tR('cd','*',1.15)),tO('Heavy Ordnance',tR('m','*',1.25),tR('eu','+',5))],
+  [tO('Flak Vest',tS('df','+',4),tS('mv','+',-8)),tO('Light Pack',tS('mv','+',10),tS('hp','+',-10))],
+  [tO('Shock Carpet',tR('m','*',1.3),tR('stun','+',.3),tR('cd','*',1.15)),tO('Master Bomber',tQ('m','*',1.25),tQ('r','*',1.15),tQ('cd','*',1.1))]],
+ warden:[
+  [tO('Wide Pulse',tQ('r','*',1.2),tQ('cd','*',1.1)),tO('Hard Push',tQ('kb','+',40),tQ('m','*',.9))],
+  [tO('Thicker Shields',tQ('sh','*',1.3),tQ('eu','+',5)),tO('Quick Pulse',tQ('cd','*',.85),tQ('sh','*',.8))],
+  [tO('Wide Fortress',tR('r','*',1.2),tR('cd','*',1.1)),tO('Deep Shields',tR('sh','*',1.3),tR('eu','+',5))],
+  [tO('Reinforced Plating',tS('df','+',5),tS('mv','+',-8)),tO('Field Generator',tS('rg','+',.5),tS('hp','+',-10))],
+  [tO('Bulwark Break',tR('slow','+',1),tR('m','*',1.5),tR('cd','*',1.1)),tO('Iron Wall',tR('sh','*',1.4),tR('cd','*',1.15))]],
+ toxicologist:[
+  [tO('Wide Cloud',tQ('r','*',1.2),tQ('cd','*',1.1)),tO('Quick Throw',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Persistent Toxin',tQ('zl','*',1.4),tQ('eu','+',5)),tO('Concentrated',tQ('m','*',1.25),tQ('r','*',.9))],
+  [tO('Bigger Reactor',tR('r','*',1.2),tR('cd','*',1.1)),tO('Overloaded Core',tR('m','*',1.3),tR('eu','+',10))],
+  [tO('Hazmat Lining',tS('df','+',4),tS('mv','+',-6)),tO('Catalyst',tS('eu','+',1.5),tS('cdr','+',.03),tS('hp','+',-10))],
+  [tO('Long Half-Life',tR('zl','*',1.4),tR('slow','+',1),tR('cd','*',1.15)),tO('Toxic Master',tQ('zl','*',1.3),tQ('m','*',1.2),tQ('cd','*',1.1))]],
+ dancer:[
+  [tO('Longer Dash',tQ('blink','+',50),tQ('cd','*',1.1)),tO('Quick Dash',tQ('cd','*',.85),tQ('m','*',.9))],
+  [tO('Wide Landing',tQ('r','*',1.25),tQ('eu','+',5)),tO('Hard Landing',tQ('m','*',1.2),tQ('kb','+',30),tQ('eu','+',5))],
+  [tO('Long Whirl',tR('buff','+',2),tR('cd','*',1.1)),tO('Fast Whirl',tR('cd','*',.88),tR('m','*',.9))],
+  [tO('Light Boots',tS('mv','+',10),tS('hp','+',-10)),tO('Wind Guard',tS('df','+',4),tS('mv','+',-8))],
+  [tO('Cyclone',tR('r','*',1.2),tR('m','*',1.2),tR('cd','*',1.15)),tO('Slipstream',tR('bf','+',.1),tR('buff','+',1),tR('eu','+',5))]]
 };
 for(const k in TREE)CL[k].tree=TREE[k]; // viaja al cliente dentro de CL (mensaje 'hi')
 const TA=[['Boiler Plate',6,25,0],['Hazmat Containment Suit',5,20,8],['Exo Frame',3,10,14],['Insulated Rubber Coat',8,15,-4]]; // def,hp,spd%
@@ -415,7 +451,7 @@ function zoneTick(L){
  for(const z of L.zn){z.life-=DT;z.tk-=DT;const o=L.players.get(z.own);if(!o){z.life=0;continue}
   const go=z.tk<=0;if(go)z.tk=.5;
   const inZ=L.en.filter(e=>!e.dead&&Math.hypot(e.x-z.x,e.y-z.y)<z.r+e.r);
-  if(z.k==='steam'||z.k==='ember'){if(go)for(const e of inZ){hitE(L,e,z.d,o);if(e.dead)continue;if(z.k==='steam')e.sl=Math.max(e.sl||0,.7);else{e.bu=Math.max(e.bu||0,2);e.bd=z.bd;e.bo=o}}}
+  if(z.k==='steam'||z.k==='ember'||z.k==='rad'){if(go)for(const e of inZ){hitE(L,e,z.d,o);if(e.dead)continue;if(z.k==='steam'||z.k==='rad')e.sl=Math.max(e.sl||0,z.k==='rad'?.5:.7);else{e.bu=Math.max(e.bu||0,2);e.bd=z.bd;e.bo=o}}}
   else if(z.k==='frost'){for(const e of inZ){e.sl=Math.max(e.sl||0,1.2);const t=(z.st.get(e.id)||0)+DT;z.st.set(e.id,t);if(t>=1.5&&t<900){z.st.set(e.id,999);stunE(e,1.4);fxT(L,e.x,e.y-e.r-8,'FROZEN','#bae6fd')}}
    if(go)for(const e of inZ)hitE(L,e,z.d,o)}
   else if(z.k==='vortex'){for(const e of inZ){const dx=z.x-e.x,dy=z.y-e.y,dist=Math.hypot(dx,dy);if(dist>25){const k=e.ty==='b'?.25:e.ty==='m'?.6:1,s=Math.min(dist,220*k*DT)/dist;mv(L,e,dx*s,dy*s,e.r*.8)}e.sl=Math.max(e.sl||0,.6)}
@@ -442,7 +478,7 @@ function cast(L,p,k){
  const d=dmgOf(p)*(a.m||0)*f,R=(a.r||0)*(1+(lv-1)*.08),ang=p.in.a||0,ca=Math.cos(ang),sa=Math.sin(ang),rd=Math.round,ox=p.x,oy=p.y;
  if(a.blink){let s=a.blink;while(s>0&&blk(L,p.x+ca*s,p.y+sa*s,13))s-=20;if(s>0){p.x+=ca*s;p.y+=sa*s}}
  const cx=p.x,cy=p.y;
- if(R){
+ if(R&&!(a.dist>0)&&a.x!=='carpet'){
   if(a.waves){for(const[dl,rs,ds,st,kb]of a.waves){const go=()=>{const x=a.follow&&p.alive?p.x:cx,y=a.follow&&p.alive?p.y:cy;blast(L,p,a,x,y,R*rs,d*ds,{stun:st,kb,burn:a.burn,slow:a.slow,f});if(st>=.9||dl>=.5)L.fx.push(['q'])};
    if(dl)later(L,dl,()=>{if(L.state==='active'&&L.players.has(p.id))go()});else go()}}
   else blast(L,p,a,cx,cy,R,d,{slow:a.slow,burn:a.burn,pull:a.pull,taunt:a.taunt,stun:a.stun,kb:a.kb,f})}
@@ -464,6 +500,13 @@ function cast(L,p,k){
  else if(a.x==='nanite'){zone(L,p,'nano',cx,cy,R,4*(a.zl||1),'#4ade80',{h:.04*f*(a.heal/.28)});fxT(L,cx,cy-30,'NANITES','#86efac')}
  else if(a.x==='defib'){for(const q of L.players.values())if(!q.alive&&near(q,p,R+1)){q.alive=true;q.hp=q.mhp*.4;q.eu=q.S.meu*.5;sync(q);fxT(L,q.x,q.y-24,'CLEAR!','#facc15');L.fx.push(['r',rd(q.x),rd(q.y),60,'#facc15']);break}}
  else if(a.x==='ember'){zone(L,p,'ember',cx,cy,88,4*(a.zl||1),'#f97316',{d:d*.1,bd:dmgOf(p)*.3*f});fxT(L,cx,cy-30,'EMBERS','#fdba74')}
+ else if(a.x==='charge'||a.x==='rad'){let sd_=a.dist||0;while(sd_>0&&blk(L,p.x+ca*sd_,p.y+sa*sd_,10))sd_-=20;const X=p.x+ca*sd_,Y=p.y+sa*sd_;
+  if(a.x==='charge'){L.fx.push(['w',rd(X),rd(Y),rd(R),1]);fxT(L,X,Y-20,'ARMED','#fdba74');
+   later(L,1,()=>{if(L.state==='active'&&L.players.has(p.id)){blast(L,p,a,X,Y,R,d,{stun:a.stun,kb:a.kb,slow:a.slow,f});L.fx.push(['q'])}})}
+  else{if(a.dist>0)blast(L,p,a,X,Y,R,d,{slow:a.slow,f});zone(L,p,'rad',X,Y,R,(a.zt||5)*(a.zl||1),a.col,{d:d*.25});fxT(L,X,Y-30,a.n.toUpperCase(),'#d9f99d')}}
+ else if(a.x==='carpet'){const nb=a.n5||5;fxT(L,p.x,p.y-30,'CARPET BOMB','#fde68a');
+  for(let i=0;i<nb;i++){const X=ox+ca*(90+i*80),Y=oy+sa*(90+i*80);
+   later(L,.12*i,()=>{if(!(L.state==='active'&&L.players.has(p.id)))return;if(blk(L,X,Y,8))return;blast(L,p,a,X,Y,R,d,{stun:a.stun,kb:a.kb,f});if(i===nb-1)L.fx.push(['q'])})}}
  else if(a.x==='runaway'){p.pyT=6+(a.pyt||0);fxT(L,p.x,p.y-34,'RUNAWAY!','#fca5a5')}
  else if(a.x==='echo'){L.fx.push(['r',rd(ox),rd(oy),28,'#c084fc']);fxT(L,ox,oy-22,'ECHO','#d8b4fe');
   later(L,.6,()=>{if(L.state==='active'&&L.players.has(p.id)){blast(L,p,{col:'#c084fc'},ox,oy,76,d*.7,{stun:.5});L.fx.push(['q'])}})}

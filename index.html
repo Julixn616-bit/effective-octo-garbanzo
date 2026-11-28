@@ -177,7 +177,7 @@ input:focus,select:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3p
   <div><button class="b" id="kbt">CONTROLS</button><button class="b" id="cp">COPY INVITE</button></div></div>
  <div id="slots"></div>
  <div class="cols">
-  <div class="pn"><h2>ENGINEER CLASS <span class="mu">4 ROLES</span></h2><div id="cg"></div><div id="spec"></div></div>
+  <div class="pn"><h2>ENGINEER CLASS <span class="mu">12 ROLES</span></h2><div id="cg"></div><div id="spec"></div></div>
   <div class="pn"><h2>UNIT PREVIEW</h2><canvas id="pv" width="460" height="300"></canvas><div id="tl" style="margin-top:10px;line-height:2"></div><h2 style="margin-top:16px">SKIN <span id="skt" style="display:inline-flex;gap:4px"></span></h2><div id="sk" style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:10px"></div></div>
   <div class="pn"><h2>EXPEDITION <span class="mu">CONTROLS</span></h2>
    <button class="b" id="rd" style="width:100%;margin-bottom:8px">READY</button>
@@ -474,7 +474,7 @@ const j=new URLSearchParams(location.search).get('join');if(j)setTimeout(()=>joi
 // ===== v2: skills, gear, vendor, GregTech enemies =====
 let GEAR=null,ME=null,fs='w',ip=0,lt=[],pk=null,xf=[],qk=[],tu=[],shake=0,lph='';
 const sd=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
-Object.assign(CC,{machinist:'#7dd3fc',medic:'#4ade80',striker:'#c084fc',juggernaut:'#a8a29e'});
+Object.assign(CC,{machinist:'#7dd3fc',medic:'#4ade80',striker:'#c084fc',juggernaut:'#a8a29e',sapper:'#facc15',warden:'#2dd4bf',toxicologist:'#a3e635',dancer:'#f472b6'});
 $('#game').insertAdjacentHTML('beforeend','<div id="xp" class="pn hud hide" style="left:50%;top:50%;transform:translate(-50%,-50%);width:440px;pointer-events:auto"></div>');
 const _msg=msg;msg=function(ev){const m=JSON.parse(ev.data);if(m.t==='hi')GEAR=m.gear;if(m.t==='me'){ME=m;rp()}if(m.t==='floor'){pk=null;$('#xp').classList.add('hide')}_msg(ev)};
 const _rl=renderLobby;renderLobby=function(){_rl();const v=CL[cls],ac=(typeof CC!=='undefined'&&CC[cls])||'#f59e0b',mx=k=>Math.max(...Object.values(CL).map(o=>o[k]||0)),
@@ -608,6 +608,7 @@ $('#md').onclick=e=>{const b=e.target.closest('[data-m]');if(b&&lob&&lob.host===
    else if(k==='ember'){for(let i=0;i<10;i++){const a=i*2.4+t*.7,rr=r*((i*37%10)/10)*.95,fl=.4+.6*Math.abs(Math.sin(t*6+i));c.globalAlpha=fade*fl;c.fillStyle=i%2?'#fbbf24':'#ef4444';c.fillRect(x+Math.cos(a)*rr-2,y+Math.sin(a)*rr-2-((t*30+i*9)%14),4,4)}}
    else if(k==='frost'){c.globalAlpha=fade*.55;c.lineWidth=2;for(let i=0;i<6;i++){const a=i*Math.PI/3+t*.3;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*r*.9,y+Math.sin(a)*r*.9);c.stroke();const bx=x+Math.cos(a)*r*.55,by=y+Math.sin(a)*r*.55;c.beginPath();c.moveTo(bx+Math.cos(a+1.1)*14,by+Math.sin(a+1.1)*14);c.lineTo(bx,by);c.lineTo(bx+Math.cos(a-1.1)*14,by+Math.sin(a-1.1)*14);c.stroke()}}
    else if(k==='vortex'){c.lineWidth=3;for(let i=0;i<3;i++){c.globalAlpha=fade*.6;c.beginPath();for(let j=0;j<=24;j++){const a=t*-5+i*2.09+j*.22,rr=r*(1-j/26);j?c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):c.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.stroke()}c.globalAlpha=fade;c.fillStyle='#0c0a09';c.beginPath();c.arc(x,y,10+3*Math.sin(t*9),0,7);c.fill()}
+   else if(k==='rad'){c.fillStyle='#d9f99d';for(let i=0;i<9;i++){const a=i*.7+t*.5,rr=r*((i*31%10)/10)*.9,fy=(t*24+i*7)%22;c.globalAlpha=fade*(1-fy/22)*.8;c.fillRect(x+Math.cos(a)*rr-2,y+Math.sin(a)*rr-2-fy,4,4)}}
    else if(k==='nano'){c.fillStyle='#bbf7d0';for(let i=0;i<8;i++){const a=i*.8+t*.4,rr=r*((i*29%10)/10)*.9,fy=(t*28+i*11)%26;c.globalAlpha=fade*(1-fy/26)*.9;const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr-fy;c.fillRect(px-1,py-4,2,8);c.fillRect(px-4,py-1,8,2)}}
    c.restore()}
   for(const e of snap.e){if(!e[10])continue;const o=sm.get('e'+e[0]);if(!o)continue;const r=e[9]||13,t=now/160;c.fillStyle='#fde047';for(let i=0;i<3;i++){const a=t+i*2.09;c.fillRect(o.x+Math.cos(a)*r*.7-2,o.y-r-8+Math.sin(a)*3-2,4,4)}}
@@ -820,7 +821,7 @@ function drawNE(c,ty,x,y,r,a,cs,flash,al){
 </script>
 <script>
 // ===== v12: arbol de habilidades (1 de 2 cada 5 niveles, 25 niveles) dentro del panel Neural Matrix =====
-const TFL={chain:'chain jumps',cd:'cooldown',eu:'EU cost',r:'radius',m:'damage',stun:'stun',kb:'knockback',slow:'slow',burn:'burn',heal:'healing',sh:'shield',buff:'buff time',bf:'buff power',line:'range',ramp:'pierce bonus',blink:'blink range',maxT:'max turrets',zl:'zone duration',tl:'turret life',pyt:'runaway time',charge:'lock time'},
+const TFL={chain:'chain jumps',cd:'cooldown',eu:'EU cost',r:'radius',m:'damage',stun:'stun',kb:'knockback',slow:'slow',burn:'burn',heal:'healing',sh:'shield',buff:'buff time',bf:'buff power',line:'range',ramp:'pierce bonus',blink:'blink range',maxT:'max turrets',zl:'zone duration',tl:'turret life',pyt:'runaway time',charge:'lock time',n5:'blasts'},
  TSL={cr:['crit chance',0,'%'],mv:['move speed'],dm:['damage',1],df:['defense'],hp:['max HP'],rg:['HP/s'],cdr:['cooldown reduction',1],meu:['max EU'],eu:['EU/s']},
  TFR=new Set(['heal','bf','ramp']),TSEC=new Set(['stun','slow','burn','buff','pyt','charge']);
 function fxTxt(f){const[k,n,o,v]=f,sg=x=>(x>0?'+':'')+x;
