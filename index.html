@@ -180,13 +180,17 @@ input:focus,select:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3p
  <div class="cols">
   <div class="pn"><h2>ENGINEER CLASS <span class="mu">12 ROLES</span></h2><div id="cg"></div><div id="spec"></div></div>
   <div class="pn"><h2>UNIT PREVIEW</h2><canvas id="pv" width="460" height="300"></canvas><div id="tl" style="margin-top:10px;line-height:2"></div><h2 style="margin-top:16px">SKIN <span id="skt" style="display:inline-flex;gap:4px"></span></h2><div id="sk" style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:10px"></div></div>
-  <div class="pn"><h2>EXPEDITION <span class="mu">CONTROLS</span></h2>
-   <button class="b" id="rd" style="width:100%;margin-bottom:8px">READY</button>
-   <div class="pn" style="margin-bottom:8px;padding:8px"><h2>GAME MODE <span class="mu">HOST CHOOSES</span></h2><div id="md" style="display:flex;gap:6px"><button class="b" data-m="tower" style="flex:1">TOWER ASCENT</button><button class="b" data-m="waves" style="flex:1">INFINITE WAVES</button></div><div id="mdd" class="mu" style="margin-top:8px;line-height:1.5;font-size:11px"></div></div>
-   <div class="pn" id="dfp" style="margin-bottom:8px;padding:8px;display:none"><h2>DIFFICULTY <span class="mu">HOST CHOOSES</span></h2><div id="dfb" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px"></div><div id="dfd" class="mu" style="margin-top:8px;line-height:1.5;font-size:11px"></div></div>
-   <div class="pn" id="mdp" style="margin-bottom:8px;padding:8px"><h2>MODIFIERS <span class="mu" id="mdc">HOST CHOOSES</span></h2><div style="display:flex;gap:6px;margin-bottom:2px"><button class="b" id="mdr" style="flex:1;font-size:11px">RANDOM 3</button><button class="b" id="mdx" style="flex:1;font-size:11px">CLEAR</button></div><div id="mdl" style="max-height:300px;overflow:auto;padding-right:4px"></div><div id="mds" class="mu" style="margin-top:8px;line-height:1.5;font-size:11px"></div></div>
-   <button class="b p" id="go" style="width:100%;height:72px;margin:6px 0 12px">LAUNCH EXPEDITION</button>
-   <div class="mu" style="line-height:1.7"><span id="kh"></span><br>Level up to earn CIRC and upgrade skills. Mobs drop gear: pick it up, equip it with I, overclock it at the Forge, buy and sell at the ME Vendor. Bosses open the Stargate.</div></div>
+   <div class="pn lx">
+    <button class="b" id="rd">READY</button>
+    <div class="lxr"><span class="lxl">MODE</span><div id="md" class="seg"><button class="b" data-m="tower">TOWER</button><button class="b" data-m="waves">WAVES</button></div></div>
+    <div id="mdd" class="lxs"></div>
+    <div id="dfp" class="lxr col" style="display:none"><div class="lxh2"><span class="lxl">DIFFICULTY</span><b id="dfn"></b></div><div id="dfb" class="sgs"></div><div id="dfd" class="lxs"></div></div>
+    <button class="b mrow" id="mdo"><span class="lxl">MODIFIERS</span><span id="mdc" class="lxv">None</span><span class="mar">&rsaquo;</span></button>
+    <div id="mds" class="chps"></div>
+    <button class="b p" id="go">LAUNCH EXPEDITION</button>
+    <div class="lxs" style="margin-top:0"><span id="kh"></span></div>
+    <details class="lxd"><summary>HOW TO PLAY</summary><div class="mu" style="line-height:1.7;margin-top:6px">Level up to earn CIRC and upgrade skills. Mobs drop gear: pick it up, equip it with I, overclock it at the Forge, buy and sell at the ME Vendor. Bosses open the Stargate.</div></details>
+   </div>
  </div></div>
 
 <div id="game" class="scr" style="padding:0;overflow:hidden"><canvas id="cv"></canvas>
@@ -200,6 +204,13 @@ input:focus,select:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3p
  <div id="ov" class="modal hide"><div class="pn"><h2>EXPEDITION LOST</h2><div id="ob"></div></div></div>
 </div>
 
+<div id="mdm" class="modal hide" style="position:fixed;z-index:35"><div class="pn">
+ <div class="lxh2" style="margin-bottom:10px"><span class="lxl" style="font-size:12px">MODIFIERS</span><span id="mdt" class="mu" style="font-size:12px"></span></div>
+ <div style="display:flex;gap:6px;margin-bottom:6px"><button class="b" id="mdr" style="flex:1;font-size:11px">RANDOM 3</button><button class="b" id="mdx" style="flex:1;font-size:11px">CLEAR</button></div>
+ <div id="mdl"></div>
+ <div id="mpd" class="lxs" style="margin:10px 0 12px;min-height:34px">Pick up to 5. Harder modifiers raise rewards, boosts lower them.</div>
+ <button class="b p" id="mdk" style="width:100%">DONE</button>
+</div></div>
 <div id="rcv" class="modal hide" style="position:fixed;z-index:30"><div class="pn" style="text-align:center"><h2 style="justify-content:center">CONNECTION LOST</h2><p class="mu" id="rct" style="margin:10px 0 16px">Reconnecting...</p><button class="b" id="rcl">LEAVE</button></div></div>
 
 <script>
@@ -711,6 +722,67 @@ async function lbLoad(){const l=$('#lbl');if(!l)return;
    '<div class="lempty"><b>No records yet</b>Be the first on this board (minimum '+(lbB==='t'?'floor 3':'wave 5')+').</div>'}
  catch(e){l.innerHTML='<div class="mu">Leaderboard unavailable.</div>'}}
 lbInit();lbLoad();setInterval(()=>{if($('#menu').classList.contains('on'))lbLoad()},30000);
+</script>
+<style>
+.lx{display:flex;flex-direction:column;gap:14px}
+.lx>.b{width:100%}
+#rd:disabled{background:transparent;border-color:transparent;color:var(--mu);opacity:1;font-size:11px;letter-spacing:.2em;padding:0;text-align:left;cursor:default}
+.lxr{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lxr.col{flex-direction:column;align-items:stretch;gap:8px}
+.lxl{font-size:10px;letter-spacing:.2em;color:var(--mu)}
+.lxv{margin-left:auto;font-size:12px}
+.lxh2{display:flex;justify-content:space-between;align-items:baseline}.lxh2 b{font-size:14px;letter-spacing:.14em}
+.lxs{font-size:11px;color:var(--mu);line-height:1.5}
+.lxr+.lxs,.lx>.lxs{margin-top:-8px}
+.seg{display:flex;gap:4px}.seg .b{padding:7px 16px;font-size:11px;letter-spacing:.14em;background:transparent;border-color:#1e2a3b}.seg .b.p{background:#3a2608;border-color:var(--or);color:#fbbf24}
+.sgs{display:flex;gap:4px}
+.sg{flex:1;height:28px;padding:0;border:0;background:transparent;position:relative;cursor:pointer}
+.sg:after{content:"";position:absolute;left:0;right:0;top:11px;height:6px;background:#1e2a3b;transition:background .15s,box-shadow .15s}
+.sg.on:after{background:var(--c);box-shadow:0 0 8px var(--c)}
+.sg:hover:not(:disabled):after{background:var(--c);opacity:.75}.sg:disabled{cursor:default}
+.chps{display:flex;flex-wrap:wrap;gap:6px;margin-top:-6px}.chps:empty{display:none}
+.chp{font-size:10px;padding:3px 8px;border:1px solid var(--c);color:var(--c);letter-spacing:.06em}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;background:#0e1521;border-color:#2a3750;text-align:left}.mrow .mar{color:var(--or);font-size:18px;line-height:1}
+#go{height:56px;margin-top:2px}
+.lxd summary{cursor:pointer;color:var(--mu);font-size:10px;letter-spacing:.2em}
+#mdm .pn{width:min(560px,94vw);max-height:88vh;overflow:auto}
+#mdl{max-height:50vh;overflow:auto;padding-right:4px}
+.mgl{font-size:10px;letter-spacing:.18em;margin:12px 0 6px}
+.mgr{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.mc{display:flex;align-items:center;gap:6px;text-align:left;background:#0e1521;border:1px solid #1e2a3b;border-left:3px solid var(--c);color:var(--tx);padding:8px 9px;font:inherit;font-size:12px;cursor:pointer}
+.mc small{margin-left:auto;color:var(--mu);font-size:9px;letter-spacing:.1em}
+.mc:hover:not(:disabled){background:#141d2c}
+.mc.on{background:#1a2538;border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.mc:disabled{opacity:.35;cursor:default}
+</style>
+<script>
+// ---- UI minimalista del lobby (redefine renderDif / renderMods) ----
+function renderDif(){
+ const P=$('#dfp');if(!P||!lob)return;
+ const w=(lob.mode||'tower')==='waves';P.style.display=w?'':'none';if(!w)return;
+ const d=lob.dif==null?1:lob.dif,host=lob.host===me,D=DFC[d],r=pfLoad().rec['w'+d];
+ $('#dfn').textContent=D[0];$('#dfn').style.color=D[1];
+ $('#dfb').innerHTML=DFC.map((x,i)=>`<button class="sg${i<=d?' on':''}" data-d="${i}" title="${x[0]}" style="--c:${x[1]}" ${host?'':'disabled'}></button>`).join('');
+ $('#dfd').textContent='HP \u00d7'+D[2]+' \u00b7 DMG \u00d7'+D[3]+' \u00b7 REWARDS \u00d7'+D[5]+(r?' \u00b7 BEST WAVE '+r.fl:'')}
+function renderMods(){
+ if(!lob||!MODS.length)return;
+ const wv=(lob.mode||'tower')==='waves',act=lob.mods||[],host=lob.host===me,rw=modRw(act);
+ $('#mdc').innerHTML=act.length?act.length+' active <span class="mu">\u00b7 \u00d7'+rw.toFixed(2)+'</span>':'<span class="mu">None &middot; tap to add rules</span>';
+ $('#mds').innerHTML=act.map(i=>{const m=MODS.find(x=>x[0]===i);return m?`<span class="chp" style="--c:${MG[m[4]][1]}">${esc(m[1])}</span>`:''}).join('');
+ $('#mdt').textContent=act.length+'/'+MAXM+' \u00b7 reward \u00d7'+rw.toFixed(2);
+ let h='';
+ for(const g in MG){h+=`<div class="mgl" style="color:${MG[g][1]}">${MG[g][0]}</div><div class="mgr">`+MODS.filter(m=>m[4]===g).map(m=>{const on=act.includes(m[0]),off=m[5]&&!wv;
+  return`<button class="mc${on?' on':''}" data-k="${m[0]}" style="--c:${MG[g][1]}" ${off?'disabled':''}>${esc(m[1])}${m[5]?'<small>WAVES</small>':''}</button>`}).join('')+'</div>'}
+ const sc=$('#mdl').scrollTop;$('#mdl').innerHTML=h;$('#mdl').scrollTop=sc;
+ $('#mdr').disabled=!host;$('#mdx').disabled=!host}
+$('#mdo').onclick=()=>{$('#mdm').classList.remove('hide');renderMods()};
+$('#mdk').onclick=()=>$('#mdm').classList.add('hide');
+$('#mdm').addEventListener('click',e=>{if(e.target===$('#mdm'))$('#mdm').classList.add('hide')});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#mdm').classList.add('hide')});
+const mdDesc=e=>{const b=e.target.closest('[data-k]');if(!b)return;const m=MODS.find(x=>x[0]===b.dataset.k);if(m)$('#mpd').innerHTML=`<b style="color:${MG[m[4]][1]}">${esc(m[1])}</b> \u2014 ${esc(m[2])}`};
+$('#mdl').addEventListener('mouseover',mdDesc);$('#mdl').addEventListener('click',mdDesc);
+const _rl6=renderLobby;renderLobby=function(){_rl6();$('#mdd').textContent=(lob.mode||'tower')==='waves'?'Endless arena. A boss every 5th wave.':'Climb 15 tiers. Each boss opens the Stargate.'};
+const _osN=onSnap;onSnap=function(){_osN();$('#mdm').classList.add('hide')};
 </script>
 <script>
 // ===== v7: zonas persistentes, aturdimiento y textos de poder =====
