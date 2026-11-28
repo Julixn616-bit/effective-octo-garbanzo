@@ -550,7 +550,7 @@ function tick(L){
  if(L.mode==='waves')waveTick(L);
  if(L.t%2===0){
   bc(L,{t:'s',pt:L.portal.on?1:0,fx:L.fx,wv:L.mode==='waves'?[L.wv.n,L.wv.st==='break'?1:0,L.wv.k,L.wv.tot,Math.ceil(Math.max(0,L.wv.t)),L.wv.bs,Math.ceil(L.wv.tot*.8)]:0,
-   p:ps.map(p=>[p.id,p.name,p.cls,Math.round(p.x),Math.round(p.y),+(p.in.a||0).toFixed(2),Math.round(p.hp),p.mhp,Math.round(p.eu),p.eqw.t,p.lvl,p.alive?1:0,Math.round(p.sh),p.scrap,Math.max(0,+p.qcd.toFixed(1)),Math.max(0,+p.rcd.toFixed(1)),p.eqw.t,p.eqa?p.eqa.t:0,p.S.dmg,Math.round(p.S.df),p.pts,p.ql,p.rl,Math.round(p.S.cr),p.S.meu,Math.round(p.xp),p.sp,p.eqw.n,p.skin|0,p.body|0,p.kills|0,Math.round(p.dd||0),Math.max(0,+(p.cb||0).toFixed(1))]),
+   p:ps.map(p=>[p.id,p.name,p.cls,Math.round(p.x),Math.round(p.y),+(p.in.a||0).toFixed(2),Math.round(p.hp),p.mhp,Math.round(p.eu),p.eqw.t,p.lvl,p.alive?1:0,Math.round(p.sh),p.scrap,Math.max(0,+p.qcd.toFixed(1)),Math.max(0,+p.rcd.toFixed(1)),p.eqw.t,p.eqa?p.eqa.t:0,p.S.dmg,Math.round(p.S.df),p.pts,p.ql,p.rl,Math.round(p.S.cr),p.S.meu,Math.round(p.xp),p.sp,p.eqw.n,p.skin|0,p.body|0,p.kills|0,Math.round(p.dd||0),Math.max(0,+(p.cb||0).toFixed(1)),p.dc?1:0]),
    e:L.en.map(e=>[e.id,e.ty,Math.round(e.x),Math.round(e.y),Math.round(e.hp),e.mhp,e.sl>0?1:0,e.bu>0?1:0,e.wu>0?1:0,e.r,e.st>0?1:0,e.cs|0,+(e.fa||0).toFixed(2),e.el?1:0,e.bk||0,e.ty==='b'?(e.bk==='u'?e.rpm:e.ph|0):0,e.ex>0?1:0]),
    b:L.pr.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),b.r,b.col]),
    bh:(L.hz||[]).map(h=>h.k==='w'?['w',Math.round(h.x),Math.round(h.y),h.r,+(1-h.t/h.max).toFixed(2)]:h.k==='f'?['f',Math.round(h.x),Math.round(h.y),h.r,+(h.life/h.max).toFixed(2)]:['g',Math.round(h.x),Math.round(h.y),Math.round(h.r),+h.g0.toFixed(2),h.n,h.hw]),
