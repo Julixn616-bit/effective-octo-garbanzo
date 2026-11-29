@@ -1,0 +1,30 @@
+{
+  "name": "ampere-ascent-launcher",
+  "version": "1.0.0",
+  "description": "Cliente de Ampere Ascent: pide la IP del servidor y abre el juego",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "local.ampereascent.launcher",
+    "productName": "Ampere Ascent",
+    "files": [
+      "main.js",
+      "preload.js",
+      "connect.html",
+      "connect.js"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "AmpereAscent.exe"
+    }
+  }
+}

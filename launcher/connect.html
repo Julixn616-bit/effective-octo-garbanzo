@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Ampere Ascent</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<style>
+html,body{height:100%;margin:0;background:#07090d;color:#cbd5e1;font:14px ui-monospace,Consolas,monospace}
+body{display:flex;align-items:center;justify-content:center}
+.pn{width:380px;background:#0f1520;border:1px solid #1b2433;border-left:3px solid #f59e0b;padding:22px 24px}
+h1{margin:0 0 4px;font-size:20px;letter-spacing:2px;color:#f59e0b}
+p{margin:0 0 16px;color:#64748b}
+input{width:100%;box-sizing:border-box;background:#06080b;border:1px solid #1b2433;color:#e2e8f0;padding:10px;font:inherit;outline:none}
+input:focus{border-color:#38bdf8}
+button{width:100%;margin-top:12px;background:#0a0e15;border:1px solid #38bdf8;color:#38bdf8;padding:10px;font:inherit;letter-spacing:1px;cursor:pointer}
+button:hover:not(:disabled){background:#38bdf8;color:#07090d}
+button:disabled{opacity:.5;cursor:default}
+#s{min-height:36px;margin-top:12px;font-size:12px;color:#94a3b8}
+#s.err{color:#f87171}
+</style></head>
+<body><div class="pn">
+<h1>AMPERE ASCENT</h1>
+<p>Dirección del servidor</p>
+<input id="a" placeholder="192.168.1.20:3000" autocomplete="off" spellcheck="false">
+<button id="b">CONECTAR</button>
+<div id="s"></div>
+</div><script src="connect.js"></script></body></html>
