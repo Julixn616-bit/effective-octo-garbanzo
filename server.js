@@ -87,7 +87,7 @@ function onMsg(L,p,m){
  else if(m.t==='start'&&L.host===p.id&&L.state==='lobby'){const w=[...L.players.values()].filter(q=>q.id!==L.host&&!q.ready).length;if(w)send(p,{t:'toast',text:`Waiting for ${w} player${w>1?'s':''} to be ready.`});else startRun(L)}
  else if(m.t==='adm')admin(L,p,m);
  else if(m.t==='in'&&L.state==='active'){const a=+m.a;p.in={u:!!m.u,d:!!m.d,l:!!m.l,r:!!m.r,f:!!m.f,a:Number.isFinite(a)?a:0}}
- else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='mq'||m.t==='mr')pickMut(p,m.t==='mq'?0:1,m.v);else if(m.t==='core')pickCore(p,m.v);else if(m.t==='rpk')respec(L,p);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
+ else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='mq'||m.t==='mr')pickMut(p,m.t==='mq'?0:1,m.v);else if(m.t==='core')pickCore(p,m.v);else if(m.t==='rpk')respec(L,p);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='qoc')quickOc(L,p);else if(m.t==='spa')spendAll(p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
 }
 
 // ---- Reglas del juego ----
@@ -838,6 +838,17 @@ function eqp(L,p,id){const i=p.inv.findIndex(x=>x.i===id);if(i<0)return;const it
 function oc(L,p,v){const it=p[SL[v]],T=x=>send(p,{t:'toast',text:x});if(!it)return;if(it.oc>=15)return T('Max overclock.');
  const cost=Math.round(ocCost(it)*(near(p,L.forge,110)?.75:1));if(p.scrap<cost||p.pts<1)return T(`Need ${cost} scrap and 1 CIRC.`);
  p.scrap-=cost;p.pts--;it.oc++;refresh(p);sync(p);L.fx.push(['r',Math.round(p.x),Math.round(p.y),70,TIERS[it.t][1]])}
+// Quick Overclock (Shift+click en OVERCLOCK): sube de a un nivel el item equipado mas barato hasta quedarte sin scrap/CIRC o llegar a +15 en todo,
+// y gasta todos los SP sin usar en la Matrix repartiendolos parejo (OVC > VIT > VLT > PLT, maximo rango 10).
+function quickOc(L,p){const T=x=>send(p,{t:'toast',text:x}),nf=near(p,L.forge,110)?.75:1;let n=0,sc=0,ci=0;
+ for(;;){let best=null,bc=1e9;for(const v of['w','a','m']){const it=p[SL[v]];if(!it||it.oc>=15)continue;const c=Math.round(ocCost(it)*nf);if(c<bc){bc=c;best=it}}
+  if(!best||p.scrap<bc||p.pts<1)break;p.scrap-=bc;p.pts--;best.oc++;n++;sc+=bc;ci++}
+ let r=0;const ord=['ovc','vit','vlt','plt'];
+ for(;p.sp>0;){let did=0;for(const k of ord)if(p.sp>0&&p.nr[k]<10){p.nr[k]++;p.sp--;r++;did=1}if(!did)break}
+ if(!n&&!r)return T('Quick Overclock: nothing to upgrade (need scrap + CIRC, or free SP).');
+ refresh(p);sync(p);L.fx.push(['r',Math.round(p.x),Math.round(p.y),90,'#f59e0b']);
+ T(`Quick Overclock: +${n} overclock level${n===1?'':'s'} (${sc} scrap, ${ci} CIRC), +${r} Matrix rank${r===1?'':'s'}.`)}
+function spendAll(p,v){if(p.nr[v]===undefined||p.sp<1)return;while(p.sp>0&&p.nr[v]<10){p.nr[v]++;p.sp--}refresh(p);sync(p)} // Shift+click en UPGRADE de la Matrix: todos los SP en ese nodo
 function sell(p,id){const i=p.inv.findIndex(x=>x.i===id);if(i<0)return;p.scrap+=Math.floor(price(p.inv[i])*.5);p.inv.splice(i,1);sync(p)}
 // Sell ALL: vende todo el almacen (p.inv); lo equipado (eqw/eqa/eqm) no se toca. Mismo valor que sell() por item.
 function sellAll(p){if(!p.inv.length)return;let g=0;for(const it of p.inv)g+=Math.floor(price(it)*.5);const n=p.inv.length;p.scrap+=g;p.inv=[];send(p,{t:'toast',text:`Sold ${n} item${n>1?'s':''}: +${g} scrap`});sync(p)}
