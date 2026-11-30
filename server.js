@@ -235,11 +235,11 @@ const WSP=['wrench','disc','buzzsaw','coil','rail','spread','hammer'],wsp=it=>'w
 const ASP=['arm_boiler','arm_hazmat','arm_exo','arm_rubber'],MSP=['mod_tube','mod_diode','mod_resistor'],isp=it=>it.k==='w'?wsp(it):it.k==='a'?(it.n===0?ASP[0]+'_'+it.t:ASP[it.n]):MSP[it.n];
 const nm=it=>`${MAT[it.t]} ${TP[it.k][it.n][0]}${it.oc?' +'+it.oc:''}`;
 const price=it=>Math.round(PB[it.k]*(1+it.t*1.2)*(1+it.oc*.3)),ocCost=it=>Math.round(26*(1+it.oc)*(1+it.t*.6));
-function ser(it){if(!it)return null;const T=TP[it.k][it.n],s=sc_(it),r=Math.round;let ln,nx;
- if(it.k==='w'){ln=`DMG ${r(16*T[2]*s)} | CRIT +${r(T[4]+it.oc*.8)}% | ${T[5]}`;nx='+7% DMG / +0.8% CRIT'}
- else if(it.k==='a'){ln=`DEF ${r(T[1]*s)} | HP +${r(T[2]*s)} | SPD ${T[3]>=0?'+':''}${T[3]}`;nx='+6% DEF / HP'}
- else{ln=`DMG +${r(T[1]*s)}% | CRIT +${r(T[2]*s)}% | EU/s +${r(T[3]*s)}${T[4]?' | DEF +'+r(T[4]*s):''}`;nx='+6% to all stats'}
- return{i:it.i,k:it.k,t:it.t,oc:it.oc,nm:nm(it),ln,nx,sp:isp(it),ic:it.k==='w'?T[6]:it.k==='a'?'🦺':'🔌',pr:price(it),sv:Math.floor(price(it)*.5),oc$:ocCost(it)}}
+function ser(it){if(!it)return null;const T=TP[it.k][it.n],s=sc_(it),r=Math.round;let ln,nx,sx;
+ if(it.k==='w'){ln=`DMG ${r(16*T[2]*s)} | CRIT +${r(T[4]+it.oc*.8)}% | ${T[5]}`;nx='+7% DMG / +0.8% CRIT';sx={dmg:r(16*T[2]*s),dps:r(16*T[2]*s/T[3]),crit:r(T[4]+it.oc*.8)}}
+ else if(it.k==='a'){ln=`DEF ${r(T[1]*s)} | HP +${r(T[2]*s)} | SPD ${T[3]>=0?'+':''}${T[3]}`;nx='+6% DEF / HP';sx={df:r(T[1]*s),hp:r(T[2]*s),sp:T[3]}}
+ else{ln=`DMG +${r(T[1]*s)}% | CRIT +${r(T[2]*s)}% | EU/s +${r(T[3]*s)}${T[4]?' | DEF +'+r(T[4]*s):''}`;nx='+6% to all stats';sx={dm:r(T[1]*s),cr:r(T[2]*s),eu:r(T[3]*s),df:r(T[4]*s)}}
+ return{i:it.i,k:it.k,t:it.t,oc:it.oc,nm:nm(it),ln,nx,sx,sp:isp(it),ic:it.k==='w'?T[6]:it.k==='a'?'🦺':'🔌',pr:price(it),sv:Math.floor(price(it)*.5),oc$:ocCost(it)}}
 const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*(CL[p.cls].dg||.06))*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1)*(p.mf?(p.mf.glass?1.5:1)*(p.mf.bers?1+(1-Math.max(0,p.hp)/(p.mhp||1))*.8:1):1);
 function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*3,hp:N.vit*18,sp:1,eu:0,dm:1+N.ovc*.06,cr:(CL[p.cls].crit||0)*100+N.vlt*2.5,meu:100+N.vlt*10,cdr:N.vlt*.035,mv:N.plt*6,rg:N.vit*.45};
  if(a){const T=TA[a.n],s=sc_(a);S.df+=T[1]*s;S.hp+=T[2]*s;S.sp+=T[3]/100}
@@ -468,7 +468,7 @@ function hzTick(L){
   else if(h.k==='f'){h.life-=DT;h.tk-=DT;if(h.tk<=0){h.tk=.5;for(const p of alive)if(p.alive&&Math.hypot(p.x-h.x,p.y-h.y)<h.r+8)hurtP(L,p,h.d)}if(h.life<=0)h.dn=1}
   else if(h.k==='g'){h.r+=h.v*DT;const seg=2*Math.PI/h.n;
    for(const p of alive)if(p.alive&&!h.hit.has(p.id)){const dx=p.x-h.x,dy=p.y-h.y;
-    if(Math.abs(Math.hypot(dx,dy)-h.r)<20){let an=(Math.atan2(dy,dx)-h.g0)%seg;if(an<0)an+=seg;if(Math.min(an,seg-an)>h.hw){h.hit.add(p.id);hurtP(L,p,h.d)}}}
+    if(Math.abs(Math.hypot(dx,dy)-h.r)<20){let an=(Math.atan2(dy,dx)-h.g0)%seg;if(an<0)an+=seg;if(Math.min(an,seg-an)>h.hw){h.hit.add(p.id);hurtP(L,p,h.d);if(h.stn)stunP(L,p,h.stn)}}}
    if(h.r>h.max)h.dn=1}}
  L.hz=L.hz.filter(h=>!h.dn)}
 // ---- Electric Blast Furnace: 3 fases segun la bobina (Cupronickel > Kanthal > Nichrome) ----
@@ -496,15 +496,55 @@ function furnaceTick(L,e,t,bd,a,sp,alive){
   later(L,.9,()=>{if(e.dead||L.state!=='active')return;
    L.hz.push({k:'g',x:e.x,y:e.y,r:e.r,v:[190,230,270][ph],max:640,n:ph===2?4:3,hw:ph===2?.34:.45,g0:rnd(0,6.28),hit:new Set(),d:e.dmg*1.3});L.fx.push(['q'])})}}
 // ---- Large Turbine: rayos rotativos con aviso. El RPM sube y el soporte queda expuesto; pegarle ahi frena el rotor ----
+// ---- Piston Array: pistones con aviso (slam), barrera de pistones en linea, embestida hidraulica, terremoto y descarga de balas. Tras la barrera o la embestida queda "atascado" (x1.5 de dano) ----
+function pistonSlam(L,e,x,y,ph){const r=70;L.hz.push({k:'w',x,y,r,t:.95,max:.95,f:()=>{
+ L.fx.push(['r',Math.round(x),Math.round(y),r,'#a16207'],['q']);
+ for(const p of L.players.values())if(p.alive&&!p.dc&&Math.hypot(p.x-x,p.y-y)<r+10)hurtP(L,p,e.dmg*1.5);
+ if(ph>=1){const f=L.hz.filter(h=>h.k==='f');if(f.length>=26)L.hz.splice(L.hz.indexOf(f[0]),1);L.hz.push({k:'f',x,y,r:r-12,life:4,max:4,tk:.1,d:e.dmg*.25})}}})} // crater de fluido hidraulico caliente
+function pistonBarrage(L,e,a){const ca=Math.cos(a),sa=Math.sin(a),n=6;
+ for(let i=0;i<n;i++){const x=e.x+ca*(110+i*80),y=e.y+sa*(110+i*80);
+  later(L,i*.18,()=>{if(e.dead||L.state!=='active')return;
+   L.hz.push({k:'w',x,y,r:56,t:.8,max:.8,f:()=>{L.fx.push(['r',Math.round(x),Math.round(y),56,'#a16207']);for(const p of L.players.values())if(p.alive&&!p.dc&&Math.hypot(p.x-x,p.y-y)<66)hurtP(L,p,e.dmg*1.2);if(i===n-1)L.fx.push(['q'])}})})}}
+function pistonCharge(L,e,a){const P=e.ps,ca=Math.cos(a),sa=Math.sin(a);fxT(L,e.x,e.y-e.r-30,'HYDRAULIC RAM','#fbbf24');
+ for(const t of[0,.3,.6])later(L,t,()=>{if(!e.dead&&L.state==='active')L.fx.push(['c',Math.round(e.x),Math.round(e.y),Math.round(e.x+ca*330),Math.round(e.y+sa*330)],['w',Math.round(e.x),Math.round(e.y),46,.3])});
+ later(L,.9,()=>{if(!e.dead&&L.state==='active')P.dash={t:.5,a,h:new Set()}})}
+function pistonTick(L,e,t,bd,a,sp,alive){
+ const P=e.ps||(e.ps={t:2.5,i:0,busy:0,ph:0}),ph=e.hp>e.mhp*.66?0:e.hp>e.mhp*.33?1:2;e.ph=ph;e.fa=a;
+ if(e.ex>0)e.ex-=DT;
+ if(ph!==P.ph){P.ph=ph;P.t=Math.min(P.t,1.2);const nm=ph===1?'PRESSURE RISING':'OVERPRESSURE';fxT(L,e.x,e.y-e.r-30,nm,'#fb923c');bc(L,{t:'toast',text:nm+': the pistons move faster!'});L.fx.push(['r',Math.round(e.x),Math.round(e.y),160,'#f97316'],['q'])}
+ if(P.dash){const D=P.dash;D.t-=DT;mv(L,e,Math.cos(D.a)*640*DT,Math.sin(D.a)*640*DT,e.r*.8);
+  for(const p of alive)if(p.alive&&!p.dc&&!D.h.has(p.id)&&near(p,e,e.r+18)){D.h.add(p.id);hurtP(L,p,e.dmg*1.6)}
+  if(D.t<=0){P.dash=null;e.ex=2.5;fxT(L,e.x,e.y-e.r-30,'RAM STUCK: HIT IT!','#4ade80');L.fx.push(['r',Math.round(e.x),Math.round(e.y),90,'#a16207'],['q'])}
+  return}
+ P.busy-=DT;P.t-=DT;
+ if(P.busy<=0){const s=bd>220?1:bd<100?-1:0;if(s)mv(L,e,Math.cos(a)*sp*s,Math.sin(a)*sp*s,e.r*.8)} // media distancia, no se pega a la cara
+ if(P.t<=0){
+  const ROT=[['slam','volley','barrage','quake'],['slam','barrage','quake','charge','volley'],['barrage','slam','charge','quake','slam']][ph],k=ROT[P.i++%ROT.length],al=alive.filter(q=>q.alive&&!q.dc);let b=.6;
+  if(k==='slam'){const n=Math.min(1+ph+(al.length>2?1:0),5);fxT(L,e.x,e.y-e.r-30,'PISTON SLAM','#fbbf24');
+   for(let i=0;i<n;i++){const q=al[i%al.length]||t;later(L,i*.3,()=>{if(!e.dead&&L.state==='active')pistonSlam(L,e,q.x+rnd(-20,20),q.y+rnd(-20,20),ph)})}b=.95+.3*(n-1)+.2}
+  else if(k==='barrage'){fxT(L,e.x,e.y-e.r-30,'PISTON BARRAGE','#fbbf24');pistonBarrage(L,e,a);b=.8+5*.18+.3;
+   later(L,b-.2,()=>{if(!e.dead&&L.state==='active'){e.ex=3;fxT(L,e.x,e.y-e.r-30,'PISTONS STUCK: HIT IT!','#4ade80')}})}
+  else if(k==='charge'){pistonCharge(L,e,a);b=1.6}
+  else if(k==='quake'){fxT(L,e.x,e.y-e.r-30,'EARTHQUAKE','#f59e0b');L.qk.push({x:e.x,y:e.y,r:0,v:260,max:560,d:e.dmg*1.3,g:rnd(-Math.PI,Math.PI),h:new Set()});L.fx.push(['q']);
+   if(ph===2)later(L,.7,()=>{if(!e.dead&&L.state==='active')L.qk.push({x:e.x,y:e.y,r:0,v:260,max:560,d:e.dmg*1.3,g:rnd(-Math.PI,Math.PI),h:new Set()})})}
+  else{const o=rnd(0,6);for(let i=0;i<12;i++)eshot(L,e,o+i*Math.PI/6,e.dmg*.6,230);for(const s_ of[-.2,0,.2])eshot(L,e,a+s_,e.dmg,330);
+   if(ph>=1)later(L,.45,()=>{if(!e.dead&&L.state==='active')for(let i=0;i<12;i++)eshot(L,e,o+Math.PI/12+i*Math.PI/6,e.dmg*.6,230)});b=.5}
+  P.busy=b;P.t=b+[2.6,2.1,1.6][ph]}
+ if(bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}}
 function turbDmg(L,e,d){
  if(e.ex>0){e.xb+=d;
   if(e.rpm>1&&e.xb>=e.mhp*.07){e.rpm--;e.ex=0;e.xb=0;e.rt=11;e.ry.st=2;e.ry.ft=2.5;fxT(L,e.x,e.y-e.r-30,'ROTOR BRAKED!','#4ade80');L.fx.push(['q'])}
   return d}
  return d*.35} // blindado fuera de la ventana del soporte
+// ---- Large Turbine: descargas electricas. Un jugador aturdido no puede moverse, disparar ni lanzar skills; despues tiene inmunidad corta para que no lo encadenen ----
+function stunP(L,p,s){if(!p.alive||p.dc||p.stn>0||p.stnI>0)return false;p.stn=s;p.stnI=s+2.5;fxT(L,p.x,p.y-24,'STUNNED!','#fde047');L.fx.push(['r',Math.round(p.x),Math.round(p.y),34,'#fde047']);return true}
+function strike(L,e,x,y,r,st){L.hz.push({k:'w',x,y,r,t:.95,max:.95,f:()=>{L.fx.push(['r',Math.round(x),Math.round(y),r,'#fde047'],['q']);for(const p of L.players.values())if(p.alive&&!p.dc&&Math.hypot(p.x-x,p.y-y)<r+10){hurtP(L,p,e.dmg*.7);stunP(L,p,st)}}})}
+function capsOverload(L,e){const mine=L.en.reduce((n,o)=>n+(o.mi===e.id&&!o.dead?1:0),0),n=Math.min(3,1+(e.rpm>>1),6-mine);if(n<=0)return;fxT(L,e.x,e.y-e.r-62,'CAPACITORS OVERLOADING','#facc15');
+ for(let i=0;i<n;i++){const pos=openSpot(L,e.x+rnd(-110,110),e.y+rnd(80,150)),m=mkEn(L,'x',pos);m.mi=e.id;L.en.push(m);L.fx.push(['r',Math.round(pos.x),Math.round(pos.y),34,'#facc15']);if(L.mode==='waves')L.wv.tot++}}
 function turbineTick(L,e,t,bd,a,alive){
  e.x=e.hx;e.y=e.hy;const R=e.ry;
  e.rt-=DT;
- if(e.rt<=0){e.rt=11;if(e.rpm<4)e.rpm++;e.dir*=-1;e.ex=5;e.xb=0;fxT(L,e.x,e.y-e.r-30,'RPM UP!','#fbbf24');fxT(L,e.x,e.y-e.r-46,'SUPPORT EXPOSED','#fde047');L.fx.push(['q'])}
+ if(e.rt<=0){e.rt=11;if(e.rpm<4)e.rpm++;e.dir*=-1;e.ex=5;e.xb=0;fxT(L,e.x,e.y-e.r-30,'RPM UP!','#fbbf24');fxT(L,e.x,e.y-e.r-46,'SUPPORT EXPOSED','#fde047');L.fx.push(['q']);capsOverload(L,e)}
  if(e.ex>0)e.ex-=DT;
  R.n=e.rpm>=3?3:2;R.a+=(.45+.25*(e.rpm-1))*e.dir*DT;R.ft-=DT;
  for(const[k,v]of R.h)if(v-DT<=0)R.h.delete(k);else R.h.set(k,v-DT);
@@ -513,6 +553,12 @@ function turbineTick(L,e,t,bd,a,alive){
   else if(R.st===1){R.st=2;R.ft=2.2;const tg=Math.atan2(t.y-e.y,t.x-e.x);for(const s_ of[-.25,0,.25])eshot(L,e,tg+s_,e.dmg*.8,300)}
   else{R.st=0;R.ft=1.4}}
  R.fr=R.st===0?1-R.ft/1.4:R.st===1?R.ft/5:0;
+ if(e.sd==null){e.sd=5;e.gs=10}
+ e.sd-=DT;e.gs-=DT;
+ if(e.sd<=0){e.sd=Math.max(3.2,6.2-.7*e.rpm);const al=alive.filter(q=>q.alive&&!q.dc); // STATIC DISCHARGE: marca a jugadores al azar; el rayo cae en 0.95s, hace dano y aturde
+  if(al.length){fxT(L,e.x,e.y-e.r-30,'STATIC DISCHARGE','#fde047');for(let i=0;i<Math.min(al.length,1+(e.rpm>>1));i++){const q=al[(Math.random()*al.length)|0];strike(L,e,q.x,q.y,62,1+.15*e.rpm)}}}
+ if(e.gs<=0){e.gs=Math.max(7,11-e.rpm);fxT(L,e.x,e.y-e.r-30,'GRID SURGE','#38bdf8');L.fx.push(['w',Math.round(e.x),Math.round(e.y),110,.9]); // GRID SURGE: anillo con huecos que aturde a quien lo toque
+  later(L,.9,()=>{if(e.dead||L.state!=='active')return;L.hz.push({k:'g',x:e.x,y:e.y,r:e.r,v:230,max:620,n:3,hw:.42,g0:rnd(0,6.28),hit:new Set(),d:e.dmg*.6,stn:1});L.fx.push(['q'])})}
  if(R.st===1)for(const p of alive)if(p.alive&&!R.h.has(p.id)){const dx=p.x-e.x,dy=p.y-e.y;
   for(let i=0;i<R.n;i++){const an=R.a+i*Math.PI*2/R.n,ca=Math.cos(an),sa=Math.sin(an),tp=dx*ca+dy*sa;
    if(tp>20&&tp<R.len&&Math.abs(-dx*sa+dy*ca)<20){hurtP(L,p,e.dmg*.8*(1+.12*(e.rpm-1)));R.h.set(p.id,.6);break}}}
@@ -538,7 +584,7 @@ function assemblyTick(L,e,t,bd,a,alive){
 // ---- Fusion Reactor: orbes orbitando que se lanzan; bajo el 50% falla la contencion y la zona segura se cierra ----
 function fusionTick(L,e,t,bd,a,alive){
  e.x=e.hx;e.y=e.hy;const F=e.fu;F.tm+=DT;
- if(!F.zc&&e.hp<e.mhp*.5){F.zc=1;F.ph=1;F.n=6;fxT(L,e.x,e.y-e.r-30,'CONTAINMENT FAILURE','#f472b6');bc(L,{t:'toast',text:'CONTAINMENT FAILURE: the safe zone is collapsing!'});L.fx.push(['r',Math.round(e.x),Math.round(e.y),180,'#f472b6'],['q'])}
+ if(!F.zc&&e.hp<e.mhp*.5){F.zc=1;F.zs=0;F.zt=2.5;F.ph=1;F.n=6;fxT(L,e.x,e.y-e.r-30,'CONTAINMENT FAILURE','#f472b6');bc(L,{t:'toast',text:'CONTAINMENT FAILURE: stay close to the reactor or take radiation!'});L.fx.push(['r',Math.round(e.x),Math.round(e.y),180,'#f472b6'],['q'])}
  const ph=F.ph,n=F.n;F.t-=DT;
  for(const[k,v]of F.h)if(v-DT<=0)F.h.delete(k);else F.h.set(k,v-DT);
  if(F.st<2){
@@ -553,9 +599,9 @@ function fusionTick(L,e,t,bd,a,alive){
     F.st=2;F.t=2.2;L.fx.push(['q'])}}}
  else if(F.t<=0){F.st=0;F.t=ph?5:6;F.dir*=-1}
  if(e.cd<=0){e.cd=ph?1.5:2.4;for(let k=-ph;k<=ph;k++)eshot(L,e,a+k*.2,e.dmg*.9,320)}
- if(F.zc){F.zr=Math.max(200,F.zr-13*DT);F.zt-=DT;if(F.zt<=0){F.zt=.5;for(const p of alive)if(p.alive&&Math.hypot(p.x-e.x,p.y-e.y)>F.zr)hurtP(L,p,e.dmg*.5)}}
+ if(F.zc){F.zr=Math.max(200,F.zr-16*DT);F.zs+=DT;F.zt-=DT;if(F.zt<=0){F.zt=.5;F.zk=(F.zk||0)+1;const pc=.05+Math.min(.03,F.zs*.001);for(const p of alive)if(p.alive&&!p.dc&&Math.hypot(p.x-e.x,p.y-e.y)>F.zr){hurtPct(L,p,pc);if(F.zk%2===0)fxT(L,p.x,p.y-24,'RADIATION -'+Math.round(pc*200)+'%/s','#f472b6')}}}
  if(bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}}
-function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);if(e.ty==='b')d=Math.min(d,e.mhp*BOSS_HIT_CAP);else if(e.ty==='m'||e.el)d=Math.min(d,e.mhp*MINI_HIT_CAP);if(p){p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));if(p.mf&&p.mf.vamp&&p.alive)p.hp=Math.min(p.mhp,p.hp+Math.min(d,Math.max(0,e.hp))*.04)}e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
+function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);else if(e.bk==='p'&&e.ex>0)d*=1.5;if(e.ty==='b')d=Math.min(d,e.mhp*BOSS_HIT_CAP);else if(e.ty==='m'||e.el)d=Math.min(d,e.mhp*MINI_HIT_CAP);if(p){p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));if(p.mf&&p.mf.vamp&&p.alive)p.hp=Math.min(p.mhp,p.hp+Math.min(d,Math.max(0,e.hp))*.04)}e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
 function openSpot(L,x,y){if(!blk(L,x,y,10))return{x,y};for(let r=20;r<=140;r+=20)for(let k=0;k<8;k++){const a=k*Math.PI/4,nx=x+Math.cos(a)*r,ny=y+Math.sin(a)*r;if(!blk(L,nx,ny,10))return{x:nx,y:ny}}const al=[...L.players.values()].find(q=>q.alive);return al?{x:al.x,y:al.y}:{x,y}}
 function kill(L,e,p){
  if(e.mi){if(p)p.kills++;return}
@@ -629,7 +675,7 @@ function lineHit(L,p,a,d,ang){
  if(a.charge){fxT(L,p.x,p.y-26,'RAIL LANCE','#f8fafc');L.fx.push(['q'])}}
 function cast(L,p,k){
  const a=aOf(p,k),lv=p[k+'l'],f=1+(lv-1)*.25,c=k+'cd';
- if(p[c]>0||p.eu<a.eu)return;p.eu-=a.eu;p[c]=a.cd*(1-p.S.cdr);
+ if(p.stn>0||p[c]>0||p.eu<a.eu)return;p.eu-=a.eu;p[c]=a.cd*(1-p.S.cdr);
  const d=dmgOf(p)*(a.m||0)*f,R=(a.r||0)*(1+(lv-1)*.08),ang=p.in.a||0,ca=Math.cos(ang),sa=Math.sin(ang),rd=Math.round,ox=p.x,oy=p.y;
  if(a.blink){let s=a.blink;while(s>0&&blk(L,p.x+ca*s,p.y+sa*s,13))s-=20;if(s>0){p.x+=ca*s;p.y+=sa*s}}
  const cx=p.x,cy=p.y;
@@ -771,12 +817,12 @@ function tick(L){
  L.t++;const ps=[...L.players.values()];
  for(const p of ps){if(!p.alive)continue;const i=p.in,c=CL[p.cls];
   const mx=(i.r?1:0)-(i.l?1:0),my=(i.d?1:0)-(i.u?1:0),m=Math.hypot(mx,my);
-  if(p.rt>0)p.rt-=DT;if(p.slw>0)p.slw-=DT;if(m&&!(p.rt>0)){const s=(p.slw>0?.5:1)*(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*(L.mf?(L.mf.heavy?.85:1)*(L.mf.turbo?1.25:1):1)*DT/m;mv(L,p,mx*s,my*s,13)}
+  if(p.rt>0)p.rt-=DT;if(p.slw>0)p.slw-=DT;if(p.stn>0)p.stn-=DT;if(p.stnI>0)p.stnI-=DT;if(m&&!(p.rt>0)&&!(p.stn>0)){const s=(p.slw>0?.5:1)*(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*(L.mf?(L.mf.heavy?.85:1)*(L.mf.turbo?1.25:1):1)*DT/m;mv(L,p,mx*s,my*s,13)}
   const CD=L.mf?(L.mf.over?.7:1)*(L.mf.turbo?1.25:1):1;p.cd-=DT*(L.mf&&L.mf.turbo?1.25:1);p.qcd-=DT*CD;p.rcd-=DT*CD;p.ov-=DT;if(p.cb>0)p.cb-=DT;if(p.fr>0){p.fr-=DT;p.qcd-=DT}if(p.pyT>0)p.pyT-=DT;p.eu=Math.min(p.S.meu,p.eu+(8+p.S.eu)*DT*(L.mf?(L.mf.brown?.5:1)*(L.mf.charge?2:1):1));if(p.sh>0){p.shT-=DT;if(p.shT<=0)p.sh=0}
   p.hp=Math.min(p.mhp,p.hp+(.4+p.S.df*.02+p.S.rg)*DT*(L.mf&&L.mf.noreg?0:1));
-  if(i.f&&p.cd<=0)fire(L,p,c,i.a||0)}
+  if(i.f&&p.cd<=0&&!(p.stn>0))fire(L,p,c,i.a||0)}
  const alive=ps.filter(p=>p.alive);
- for(const d of L.dr){d.life-=DT;for(const p of alive)if(p.alive&&p.inv.length<p.cap&&near(p,d,30)){p.inv.push(d.it);d.life=0;send(p,{t:'toast',text:'Loot: '+nm(d.it)});sync(p);break}}
+ for(const d of L.dr){d.life-=DT;for(const p of alive)if(p.alive&&near(p,d,30)){if(p.inv.length<p.cap){p.inv.push(d.it);d.life=0;send(p,{t:'toast',text:'Loot: '+nm(d.it)});sync(p);break}else if(!(p.fT>L.t)){p.fT=L.t+90;send(p,{t:'toast',text:'Storage full: sell or equip something (I) to pick this up.'});fxT(L,p.x,p.y-26,'STORAGE FULL','#f87171')}}}
  L.dr=L.dr.filter(d=>d.life>0);
  if(L.hk&&L.hk.length){for(const k of L.hk){k.life-=DT;for(const p of alive)if(p.alive&&(p.hp<p.mhp||FOOD[k.f|0][3])&&near(p,k,30)){const F=FOOD[k.f|0];p.hp=Math.min(p.mhp,p.hp+p.mhp*F[1]);if(F[3]){p.eu=p.S.meu;p.cb=COSMIC_T;send(p,{t:'toast',text:'Cosmic buff: +100% speed, +50% damage ('+COSMIC_T+'s)'})}k.life=0;fxT(L,p.x,p.y-26,F[0]+' +'+Math.round(F[1]*100)+'%'+(F[3]?' +EU':''),F[2]);L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,F[2]]);break}}L.hk=L.hk.filter(k=>k.life>0)}
  if(L.ss&&L.ss.length){for(const k of L.ss){k.life-=DT;for(const p of alive)if(p.alive&&p.cap<CAPMAX&&near(p,k,30)){p.cap++;k.life=0;send(p,{t:'toast',text:`Storage +1 slot (${p.cap})`});L.fx.push(['r',Math.round(p.x),Math.round(p.y),40,'#38bdf8']);sync(p);break}}L.ss=L.ss.filter(k=>k.life>0)}
@@ -807,6 +853,7 @@ function tick(L){
   if(e.ty==='b'&&e.bk==='u'){turbineTick(L,e,t,bd,a,alive);continue}
   if(e.ty==='b'&&e.bk==='a'){assemblyTick(L,e,t,bd,a,alive);continue}
   if(e.ty==='b'&&e.bk==='r'){fusionTick(L,e,t,bd,a,alive);continue}
+  if(e.ty==='b'&&(e.bk==='p'||!e.bk)){pistonTick(L,e,t,bd,a,sp,alive);continue}
   if(e.ty==='s'){const sn=e.ro==='n',lo=sn?320:150,hi=sn?420:240,s=bd>hi?1:bd<lo?-1:0;
    let dx=Math.cos(a)*s,dy=Math.sin(a)*s;
    if(s===0||e.ro==='k'){e.sw=(e.sw||rnd(1,3))-DT;if(e.sw<=0){e.sw=rnd(1.5,3.5);e.fs=-(e.fs||1)} // orbita al jugador y cambia de lado cada tanto

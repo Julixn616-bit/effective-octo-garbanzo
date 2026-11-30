@@ -506,18 +506,22 @@ function panelHTML(m){const k=m[2],lv=m[10],xp=m[25],sp=m[26],C=CL[k],st=ME.st,n
  const ab=(x,s)=>`<div class="card" style="cursor:default;border-left-color:var(--cy)"><b>[${x}] ${s.n}</b><span class="bd" style="float:right">${s.eu} EU | ${(s.cd*(1-cdr)).toFixed(1)}S</span><div class="mu" style="margin-top:6px">${s.d}</div></div>`;
  return `<h2 style="font-size:15px">ENGINEER NEURAL MATRIX<span><span class="bd o">HP ${st.hp}</span><span class="bd">EU ${st.eu}</span><span class="bd g">DMG ${st.dmg}</span><span class="bd">DEF ${st.df}</span><span class="bd o">CRIT ${st.cr}%</span><span class="bd">SPD ${st.spd}</span><span class="bd">SP: ${sp}</span><button class="b" onclick="pk=null;rp()">CLOSE [C]</button></span></h2><div class="mu" style="margin-bottom:8px">LEVEL ${lv} (${xp}/${lv*40} XP) -- UNSPENT SKILL POINTS: ${sp}</div><div style="display:grid;grid-template-columns:1fr 1.5fr;gap:10px"><div><h2>NEURAL CORE <span>LV ${lv}</span></h2><div style="position:relative;height:250px;background:radial-gradient(#101b2b,#070a10);border:1px solid var(--ln);margin-bottom:10px"><svg style="position:absolute;inset:0;width:100%;height:100%"><line x1="22%" y1="28%" x2="78%" y2="72%" stroke="#2a3750"/><line x1="78%" y1="28%" x2="22%" y2="72%" stroke="#2a3750"/><circle cx="50%" cy="50%" r="46" fill="none" stroke="#38bdf8" stroke-dasharray="6 5" opacity=".5"/></svg>${nd(22,28,'vit','VIT','#ef4444')+nd(78,28,'ovc','OVC','#f59e0b')+nd(22,72,'vlt','VLT','#38bdf8')+nd(78,72,'plt','PLT','#22c55e')}<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px">🪖</div></div><h2>CLASS ACTIVE SYSTEMS <span>Q / R</span></h2>${ab('Q',ME.qa||C.q)}${ab('R',ME.ra||C.r)}</div><div><h2>SUBSYSTEM OVERCLOCK BUS <span>4 MODULES</span></h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${MOD.map(([id,n,c,a,pr])=>`<div class="pn" style="border-left-color:${c};border-top:3px solid ${c}"><div class="r2"><b>${n.toUpperCase()}</b><span class="bd o">RANK ${nr[id]}</span></div><div style="display:flex;gap:2px;margin:12px 0">${[...Array(10)].map((_,i)=>`<i style="flex:1;height:5px;background:${i<nr[id]?c:'#1e2a3b'}"></i>`).join('')}</div><div style="margin-bottom:6px">${a}</div><div class="mu" style="margin-bottom:10px;font-size:11px">${pr}</div>${btn(nr[id]>=10?'MAX RANK':sp>0?'UPGRADE (1 SP)':'EARN SP ON LEVEL UP',`sd({t:'sp',v:'${id}'})`,sp<1||nr[id]>=10)}</div>`).join('')}</div></div></div>`}
 const wi=(s,z)=>s?`<img src="/sprites/${s}.png" width="${z}" height="${z}" style="image-rendering:pixelated;vertical-align:middle">`:'',TC=t=>TIERS[t][1],tg=(t,x)=>`<span class="bd" style="margin:0 4px 0 0;color:${TC(t)};border-color:${TC(t)}">${x}</span>`,KN={w:'WEAPON',a:'ARMOR',m:'MODULE'};
+const CMP={w:[['dmg','DMG'],['dps','DPS'],['crit','CRIT','%']],a:[['df','DEF'],['hp','HP'],['sp','SPD','%']],m:[['dm','DMG','%'],['cr','CRIT','%'],['eu','EU/s'],['df','DEF']]},PRI={w:'dps',a:'df',m:'dm'},sxv=(x,k)=>x&&x.sx?x.sx[k]||0:0;
+const verdict=it=>{const b=ME.eq[it.k];if(!b)return 1;const d=sxv(it,PRI[it.k])-sxv(b,PRI[it.k]);return d>0?1:d<0?-1:0}; // 1 mejor, -1 peor, 0 igual (stat principal: DPS / DEF / DMG%)
+const vb=v=>v>0?'<b style="color:#4ade80" title="Better than equipped">&#9650;</b>':v<0?'<b style="color:#f87171" title="Worse than equipped">&#9660;</b>':'<b style="color:#94a3b8" title="Same as equipped">=</b>';
+const cmpHTML=(it,b)=>`<div style="margin-top:8px;font-size:11px"><span class="mu">VS EQUIPPED: ${b?b.nm:'(empty slot)'}</span>`+CMP[it.k].map(([k,l,u])=>{const d=sxv(it,k)-sxv(b,k),c=d>0?'#4ade80':d<0?'#f87171':'#94a3b8';return `<div class="r2"><span>${l}</span><span>${sxv(it,k)}${u||''} <b style="color:${c}">${d>0?'&#9650; +'+d:d<0?'&#9660; '+d:'='}${d&&u?u:''}</b></span></div>`}).join('')+'</div>';
 function forgeHTML(m,nf){const sc=m[13],pts=m[20],E=ME.eq,inv=ME.inv,dc=nf?.75:1,eqd=fs[0]!=='i',cur=eqd?E[fs]:inv.find(x=>x.i==fs.slice(1)),cs=x=>Math.round(x.oc$*dc);
  const slot=s=>{const it=E[s];return `<div class="card${fs===s?' sel':''}" onclick="fs='${s}';rp()">`+(it?`<span class="bd">${KN[s]}</span>${tg(it.t,TIERS[it.t][0])}<br><b>${wi(it.sp,32)||it.ic} ${it.nm}</b><br><span class="mu">${it.ln}</span><div style="display:flex;gap:2px;margin:6px 0">${[...Array(15)].map((_,i)=>`<i style="flex:1;height:5px;background:${i<it.oc?'var(--or)':'#1e2a3b'}"></i>`).join('')}</div><span style="color:#4ade80">${it.oc<15?`READY: +1 (${cs(it)}S / 1C)`:'MAX +15'}</span>`:`<span class="bd">${KN[s]}</span><span class="bd o">EMPTY</span><br><b>NO HARDWARE</b><br><span class="mu">Equip a looted item from Storage</span>`)+'</div>'};
- const insp=cur?`<div style="text-align:center;font-size:54px;padding:26px 0;border:1px solid ${TC(cur.t)};background:#0a0e15">${wi(cur.sp,96)||cur.ic}</div><div class="pn" style="margin-top:8px"><b>${cur.nm}</b> ${tg(cur.t,TIERS[cur.t][0]+' '+KN[cur.k])}<br><span class="mu">${cur.ln}</span><br><span class="mu">NEXT OVERCLOCK (+1): ${cur.nx}</span><div style="margin-top:8px">${eqd?btn(`OVERCLOCK +1 (${cs(cur)} SCRAP / 1 CIRC)`,`sd({t:'oc',v:'${fs}'})`,cur.oc>=15||sc<cs(cur)||pts<1):btn('EQUIP',`sd({t:'eq',v:${cur.i}});fs='${cur.k}'`)+' '+btn(`SELL +${cur.sv}`,`sd({t:'sell',v:${cur.i}});fs='w'`)}</div></div>`:'<div class="mu">Select an item.</div>';
- const cap=ME.cap||16,pg=pgOf(cap),grid=[...Array(16)].map((_,j)=>{const i=pg*16+j,it=inv[i];if(i>=cap)return LOCK;return it?`<div onclick="fs='i${it.i}';rp()" title="${it.nm}" style="aspect-ratio:1;border:1px solid ${fs==='i'+it.i?'var(--or)':TC(it.t)};background:#0a0e15;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:24px">${wi(it.sp,32)||it.ic}<small style="font-size:9px;color:${TC(it.t)}">${TIERS[it.t][0]}</small></div>`:`<div style="aspect-ratio:1;border:1px dashed var(--ln);color:#3b475a;display:flex;align-items:center;justify-content:center;font-size:10px">${String(i+1).padStart(2,'0')}</div>`}).join('');
- return `<h2 style="font-size:15px">ASSEMBLY FORGE &amp; LOADOUT<span><span class="bd o">SCRAP ${sc}</span><span class="bd">CIRC ${pts}</span><span class="bd g">DMG ${ME.st.dmg}</span><span class="bd">DEF ${ME.st.df}</span><span class="bd o">CRIT ${ME.st.cr}%</span>${nf?'<span class="bd g">FORGE -25%</span>':''}<button class="b" onclick="pk=null;rp()">CLOSE [I]</button></span></h2><div style="display:grid;grid-template-columns:1fr 1.05fr 1.2fr;gap:10px"><div><h2>ACTIVE LOADOUT</h2>${slot('w')+slot('a')+slot('m')}</div><div><h2>FORGE INSPECTOR</h2>${insp}</div><div><h2>STORAGE MATRIX <span>${pager(cap)} ${inv.length} / ${cap} ${sellAllBtn(inv)}</span></h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${grid}</div></div></div>`}
+ const insp=cur?`<div style="text-align:center;font-size:54px;padding:26px 0;border:1px solid ${TC(cur.t)};background:#0a0e15">${wi(cur.sp,96)||cur.ic}</div><div class="pn" style="margin-top:8px"><b>${cur.nm}</b> ${tg(cur.t,TIERS[cur.t][0]+' '+KN[cur.k])}<br><span class="mu">${cur.ln}</span><br><span class="mu">NEXT OVERCLOCK (+1): ${cur.nx}</span>${eqd?'':cmpHTML(cur,E[cur.k])}<div style="margin-top:8px">${eqd?btn(`OVERCLOCK +1 (${cs(cur)} SCRAP / 1 CIRC)`,`sd({t:'oc',v:'${fs}'})`,cur.oc>=15||sc<cs(cur)||pts<1):btn('EQUIP',`sd({t:'eq',v:${cur.i}});fs='${cur.k}'`)+' '+btn(`SELL +${cur.sv}`,`sd({t:'sell',v:${cur.i}});fs='w'`)}</div></div>`:'<div class="mu">Select an item.</div>';
+ const cap=ME.cap||16,pg=pgOf(cap),grid=[...Array(16)].map((_,j)=>{const i=pg*16+j,it=inv[i];if(i>=cap)return LOCK;return it?`<div onclick="fs='i${it.i}';rp()" title="${it.nm}" style="position:relative;aspect-ratio:1;border:1px solid ${fs==='i'+it.i?'var(--or)':TC(it.t)};background:#0a0e15;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:24px">${wi(it.sp,32)||it.ic}<small style="font-size:9px;color:${TC(it.t)}">${TIERS[it.t][0]}</small><span style="position:absolute;top:1px;right:3px;font-size:11px">${vb(verdict(it))}</span></div>`:`<div style="aspect-ratio:1;border:1px dashed var(--ln);color:#3b475a;display:flex;align-items:center;justify-content:center;font-size:10px">${String(i+1).padStart(2,'0')}</div>`}).join('');
+ return `<h2 style="font-size:15px">ASSEMBLY FORGE &amp; LOADOUT<span><span class="bd o">SCRAP ${sc}</span><span class="bd">CIRC ${pts}</span><span class="bd g">DMG ${ME.st.dmg}</span><span class="bd">DEF ${ME.st.df}</span><span class="bd o">CRIT ${ME.st.cr}%</span>${nf?'<span class="bd g">FORGE -25%</span>':''}<button class="b" onclick="pk=null;rp()">CLOSE [I]</button></span></h2><div style="display:grid;grid-template-columns:1fr 1.05fr 1.2fr;gap:10px"><div><h2>ACTIVE LOADOUT</h2>${slot('w')+slot('a')+slot('m')}</div><div><h2>FORGE INSPECTOR</h2>${insp}</div><div><h2>STORAGE MATRIX <span>${pager(cap)} <span style="color:${inv.length>=cap?'#f87171':'inherit'}">${inv.length} / ${cap}${inv.length>=cap?' FULL':''}</span> ${sellAllBtn(inv)}</span></h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${grid}</div></div></div>`}
 let sa=0;const sellAll=()=>{if(Date.now()-sa<3000){sa=0;if(fs[0]==='i')fs='w';ip=0;sd({t:'sellall'})}else{sa=Date.now();rp()}}; // 1er click: pide confirmacion (3 s); 2o click: vende todo
 const sellAllBtn=inv=>{const t=inv.reduce((s,it)=>s+it.sv,0);return inv.length?btn(Date.now()-sa<3000?`CONFIRM SELL ALL (${inv.length}) +${t}`:`SELL ALL +${t}`,'sellAll()'):''}; // se usa en el vendedor y en el inventario/forge
 const LOCK='<div style="aspect-ratio:1;border:1px dashed #1f2937;background:#07090d;opacity:.45;display:flex;align-items:center;justify-content:center;font-size:12px">&#128274;</div>';
 const pgOf=cap=>(ip=Math.max(0,Math.min(ip,Math.ceil(cap/16)-1))); // pagina actual (16 ranuras por pagina), ajustada al maximo
 const pager=cap=>{const n=Math.ceil(cap/16);return n>1?btn('&#9664;','ip--;rp()',ip<=0)+` <span class="bd">${ip+1}/${n}</span> `+btn('&#9654;','ip++;rp()',ip>=n-1):''};
 function shopHTML(m){const sc=m[13],inv=ME.inv,cap=ME.cap||16,pg=pgOf(cap);
- return `<h2 style="font-size:15px">ME SUPPLY VENDOR<span><span class="bd o">SCRAP ${sc}</span><span class="bd">STORAGE ${inv.length}/${cap}</span>${btn('REROLL (25 SCRAP)',"sd({t:'rr'})",sc<25)}<button class="b" onclick="pk=null;rp()">CLOSE [ESC]</button></span></h2><div class="mu" style="margin-bottom:8px">TIER ${TIERS[fl.ti][0]} REQUISITION TERMINAL -- BUY WEAPONS, ARMOR &amp; MODULES</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">`+ME.shop.map((it,i)=>it?`<div class="card" style="cursor:default;min-height:150px"><span class="bd">${KN[it.k]}</span>${tg(it.t,TIERS[it.t][0])}<br><div style="font-size:52px;line-height:1.1;text-align:center;margin:6px 0 4px">${wi(it.sp,64)||it.ic}</div><b style="display:block;text-align:center">${it.nm}</b><div class="mu" style="margin:22px 0">${it.ln}</div><div class="r2"><span style="color:var(--or)">${it.pr} SCRAP</span>${btn('BUY',`sd({t:'buy',v:${i}})`,sc<it.pr||inv.length>=cap)}</div></div>`:`<div class="card mu" style="cursor:default;display:flex;align-items:center;justify-content:center">SOLD</div>`).join('')+'</div><div class="mu" style="margin:10px 0 4px">SELL FROM STORAGE '+pager(cap)+' '+sellAllBtn(inv)+'</div>'+(inv.length?inv.slice(pg*16,pg*16+16).map(it=>btn(`<span style="font-size:24px;vertical-align:middle">${wi(it.sp,32)||it.ic}</span> ${it.nm} +${it.sv}`,`sd({t:'sell',v:${it.i}})`)).join(' '):'<span class="mu">Empty</span>')}
+ return `<h2 style="font-size:15px">ME SUPPLY VENDOR<span><span class="bd o">SCRAP ${sc}</span><span class="bd" style="${inv.length>=cap?'color:#f87171;border-color:#f87171':''}">STORAGE ${inv.length}/${cap}${inv.length>=cap?' FULL':''}</span>${btn('REROLL (25 SCRAP)',"sd({t:'rr'})",sc<25)}<button class="b" onclick="pk=null;rp()">CLOSE [ESC]</button></span></h2><div class="mu" style="margin-bottom:8px">TIER ${TIERS[fl.ti][0]} REQUISITION TERMINAL -- BUY WEAPONS, ARMOR &amp; MODULES</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">`+ME.shop.map((it,i)=>it?`<div class="card" style="cursor:default;min-height:150px"><span class="bd">${KN[it.k]}</span>${tg(it.t,TIERS[it.t][0])}${vb(verdict(it))}<br><div style="font-size:52px;line-height:1.1;text-align:center;margin:6px 0 4px">${wi(it.sp,64)||it.ic}</div><b style="display:block;text-align:center">${it.nm}</b><div class="mu" style="margin:10px 0">${it.ln}</div>${cmpHTML(it,ME.eq[it.k])}<div class="r2"><span style="color:var(--or)">${it.pr} SCRAP</span>${btn('BUY',`sd({t:'buy',v:${i}})`,sc<it.pr||inv.length>=cap)}</div></div>`:`<div class="card mu" style="cursor:default;display:flex;align-items:center;justify-content:center">SOLD</div>`).join('')+'</div><div class="mu" style="margin:10px 0 4px">SELL FROM STORAGE '+pager(cap)+' '+sellAllBtn(inv)+'</div>'+(inv.length?inv.slice(pg*16,pg*16+16).map(it=>btn(`<span style="font-size:24px;vertical-align:middle">${wi(it.sp,32)||it.ic}</span> ${it.nm} +${it.sv}`,`sd({t:'sell',v:${it.i}})`)).join(' '):'<span class="mu">Empty</span>')}
 function rp(m){const el=$('#xp');m=m||(snap&&snap.p.find(p=>p[0]===me));if(!pk||!m||!GEAR||!ME){el.classList.add('hide');return}
  const nf=Math.hypot(m[3]-fl.forge.x,m[4]-fl.forge.y)<110,h=pk==='forge'?forgeHTML(m,nf):pk==='shop'?shopHTML(m):panelHTML(m);
  el.style.width='min(1000px,96vw)';el.style.maxHeight='92vh';el.style.overflow='auto';if(h!==lph){el.innerHTML=h;lph=h}el.classList.remove('hide')}
@@ -1149,14 +1153,117 @@ const _panelHTML=panelHTML;panelHTML=function(m){return _panelHTML(m)+treeHTML(m
 })();
 </script>
 <script>
-// ===== Pulido: indicador de ping + boton de pantalla completa =====
+// ===== UI: barra de herramientas, minimapa, flecha al portal y panel de ayuda (F1) =====
 (function(){
- $('#game').insertAdjacentHTML('beforeend','<div id="sys" class="hud" style="right:10px;top:8px;display:flex;gap:8px;align-items:center;font-size:10px;color:var(--mu);z-index:20"><span id="png"></span><button id="fsb" class="b" title="Fullscreen" style="pointer-events:auto;padding:1px 8px;font-size:12px">&#9974;</button></div>');
+ const st=document.createElement('style');
+ st.textContent=`
+.bd.r{color:#f87171;border-color:#f87171}
+#sys{right:148px;top:50px;display:flex;gap:8px;align-items:center;z-index:4}
+#sys .b{pointer-events:auto;font-size:12px;padding:7px 12px}
+#sys .b.on{border-color:var(--or);color:#fbbf24}
+#mmc{right:12px;bottom:12px;background:rgba(10,14,21,.9);border:1px solid var(--ln);border-left:3px solid var(--or)}
+.hlp{width:min(880px,94vw);height:min(580px,88vh);display:flex;flex-direction:column;padding:0}
+.hl-h{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--ln)}
+.hl-h h2{margin:0;font-size:13px;display:block}
+.hl-tb{display:flex;gap:6px;padding:10px 14px 0;flex-wrap:wrap}
+.hl-b{flex:1;overflow:auto;padding:12px 14px}
+.hl-f{padding:8px 14px;border-top:1px solid var(--ln);color:var(--mu);font-size:11px}
+.hl-g{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;align-items:start}
+@media(max-width:760px){.hl-g{grid-template-columns:1fr}}
+.hl-s{font-size:11px;letter-spacing:.14em;color:var(--or);margin:0 0 4px}
+.hl-k{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #151d2b;line-height:1.4}
+.hl-k .kk{display:flex;gap:4px;min-width:124px}
+.kc{min-width:30px;text-align:center;border:1px solid #2a3750;border-bottom-width:3px;background:#0f1520;color:#fbbf24;padding:2px 7px;font-weight:bold;white-space:nowrap}
+.hl-c{background:#0a0e15;border:1px solid var(--ln);border-left:3px solid var(--cc,#475569);padding:9px 12px;line-height:1.55;color:#9fb0c7}
+.hl-c b{display:block;color:var(--cc,var(--tx));letter-spacing:.08em;margin-bottom:3px}
+.hl-c kbd{font:inherit;color:var(--tx);border:1px solid #2a3750;padding:0 5px;background:#0f1520}
+.hl-w{grid-column:1/-1}
+.sw{display:inline-block;width:9px;height:9px;margin:0 5px 0 0;vertical-align:-1px}.hl-l span{margin-right:16px;white-space:nowrap}
+`;
+ document.head.appendChild(st);
+
+ // ---------- barra de herramientas (misma fila que EXIT) ----------
+ $('#game').insertAdjacentHTML('beforeend','<div id="sys" class="hud"><span id="png" class="bd g">PING --</span><button id="fsb" class="b">FULLSCREEN</button><button id="mmb" class="b">MINIMAP</button><button id="hlb" class="b">HELP [F1]</button></div>');
  let lastPg=0;
- window.showPing=function(ms){lastPg=performance.now();const e=$('#png');e.textContent='PING '+ms+'ms';e.style.color=ms<80?'#4ade80':ms<160?'#fbbf24':'#f87171'};
+ window.showPing=function(ms){lastPg=performance.now();const e=$('#png');e.textContent='PING '+ms+' ms';e.className='bd '+(ms<80?'g':ms<160?'o':'r')};
  setInterval(()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:'png',c:performance.now()}));
-  if(lastPg&&performance.now()-lastPg>6000){const e=$('#png');e.textContent='PING ...';e.style.color='#f87171'}},2000);
+  if(lastPg&&performance.now()-lastPg>6000){const e=$('#png');e.textContent='PING ...';e.className='bd r'}},2000);
  $('#fsb').addEventListener('click',e=>{e.target.blur();if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})});
+
+ // ---------- minimapa ----------
+ const MW=240,MH=176,HD=18;let mmOn=true;try{mmOn=localStorage.mm!=='0'}catch(e){}
+ $('#bar').insertAdjacentHTML('afterend','<canvas id="mmc" class="hud hide" width="'+MW*2+'" height="'+MH*2+'" style="width:'+MW+'px;height:'+MH+'px"></canvas>');
+ const mmEl=$('#mmc'),m=mmEl.getContext('2d');let wc=null,wf=null,msc=1,mox=0,moy=0;
+ const syncBtn=()=>$('#mmb').classList.toggle('on',mmOn);syncBtn();
+ $('#mmb').addEventListener('click',e=>{e.target.blur();mmOn=!mmOn;try{localStorage.mm=mmOn?'1':'0'}catch(x){}syncBtn()});
+ function build(){wf=fl;wc=document.createElement('canvas');wc.width=MW*2;wc.height=MH*2;const x=wc.getContext('2d');x.scale(2,2);
+  const T=fl.TS,w=fl.W*T,h=fl.H*T;msc=Math.min((MW-12)/w,(MH-HD-8)/h);mox=(MW-w*msc)/2;moy=HD+((MH-HD)-h*msc)/2;
+  x.fillStyle='#0d1420';x.fillRect(mox,moy,w*msc,h*msc);x.fillStyle='#4a5b7c';
+  for(let ty=0;ty<fl.H;ty++)for(let tx=0;tx<fl.W;tx++){const g=fl.grid[ty*fl.W+tx];if(g==='1'||g==='2')x.fillRect(mox+tx*T*msc,moy+ty*T*msc,T*msc+.5,T*msc+.5)}
+  x.strokeStyle='#6b7fa3';x.lineWidth=1;x.strokeRect(mox,moy,w*msc,h*msc);
+  x.fillStyle='#1e2a3b';x.fillRect(0,HD-2,MW,1)}
+ function mini(){
+  const on=mmOn&&inGame&&fl&&snap&&!mpo;mmEl.classList.toggle('hide',!on);if(!on)return;
+  if(wf!==fl)build();
+  const X=v=>mox+v*msc,Y=v=>moy+v*msc,sq=(x,y,s,col,ol)=>{m.fillStyle=col;m.fillRect(x-s/2,y-s/2,s,s);if(ol){m.strokeStyle='#06080b';m.lineWidth=1;m.strokeRect(x-s/2,y-s/2,s,s)}};
+  m.setTransform(2,0,0,2,0,0);m.clearRect(0,0,MW,MH);m.drawImage(wc,0,0,MW,MH);
+  m.font='bold 9px monospace';m.textAlign='left';m.fillStyle='#8b95a5';m.fillText('MINIMAP',8,12);m.textAlign='right';m.fillStyle='#f87171';m.fillText(snap.e.length+' MOB',MW-8,12);
+  if(fl.waves){m.strokeStyle='rgba(56,189,248,.55)';m.lineWidth=1;m.setLineDash([3,3]);m.beginPath();m.arc(X(fl.W*fl.TS/2),Y(fl.H*fl.TS/2),fl.ring*msc,0,7);m.stroke();m.setLineDash([])}
+  const v=fl.vend,f=fl.forge;m.font='bold 7px monospace';m.textAlign='center';
+  sq(X(v.x),Y(v.y),7,'#10b981',1);sq(X(f.x),Y(f.y),7,'#f97316',1);m.fillStyle='#06080b';m.fillText('V',X(v.x),Y(v.y)+2.5);m.fillText('F',X(f.x),Y(f.y)+2.5);
+  const pt=fl.portal;if(snap.pt&&pt&&pt.x>0){const px=X(pt.x),py=Y(pt.y),k=.5+.5*Math.sin(performance.now()/200);m.strokeStyle='#38bdf8';m.lineWidth=1.5;m.beginPath();m.arc(px,py,4+k*3,0,7);m.stroke();sq(px,py,4,'#e0f2fe');m.font='bold 8px monospace';m.fillStyle='#e0f2fe';m.fillText('GATE',px,py-10)}
+  for(const e of snap.e){if(e[1]==='b')continue;const mm=e[1]==='m';if(mm)sq(X(e[2]),Y(e[3]),4.5,'#fb923c',1);else if(e[13])sq(X(e[2]),Y(e[3]),3.8,'#facc15',1);else sq(X(e[2]),Y(e[3]),2.6,'#f87171')}
+  for(const e of snap.e)if(e[1]==='b'){m.fillStyle='#d946ef';m.strokeStyle='#fff';m.lineWidth=1;m.beginPath();m.arc(X(e[2]),Y(e[3]),4.5,0,7);m.fill();m.stroke()}
+  const vw=VW/1.3,vh=VH/1.3;m.strokeStyle='rgba(255,255,255,.28)';m.lineWidth=1;m.strokeRect(X(cam.x-vw/2),Y(cam.y-vh/2),vw*msc,vh*msc);
+  for(const p of snap.p){if(!p[11]||p[0]===me)continue;const q=sm.get(p[0])||{x:p[3],y:p[4]};m.fillStyle='#38bdf8';m.strokeStyle='#06080b';m.lineWidth=1;m.beginPath();m.arc(X(q.x),Y(q.y),3.2,0,7);m.fill();m.stroke()}
+  const mp_=snap.p.find(p=>p[0]===me);if(mp_&&mp_[11]){const q=sm.get(me)||{x:mp_[3],y:mp_[4]};m.save();m.translate(X(q.x),Y(q.y));m.rotate(myAim);m.fillStyle='#fff';m.strokeStyle='#06080b';m.lineWidth=1;m.beginPath();m.moveTo(6,0);m.lineTo(-4,-4);m.lineTo(-2,0);m.lineTo(-4,4);m.closePath();m.fill();m.stroke();m.restore()}}
+
+ // ---------- flecha al portal (torre) cuando esta fuera de pantalla ----------
+ function arrow(){
+  if(!inGame||!fl||!snap||!snap.pt||!fl.portal||!(fl.portal.x>0)||mpo)return;
+  const S=1.3,sx=VW/2+(fl.portal.x-cam.x)*S,sy=VH/2+(fl.portal.y-cam.y)*S,mg=50;
+  if(sx>mg&&sx<VW-mg&&sy>mg&&sy<VH-mg)return;
+  const dx=sx-VW/2,dy=sy-VH/2,t=Math.min((VW/2-mg)/Math.max(Math.abs(dx),1e-6),(VH/2-mg)/Math.max(Math.abs(dy),1e-6)),px=VW/2+dx*t,py=VH/2+dy*t,a=Math.atan2(dy,dx),d=Math.round(Math.hypot(fl.portal.x-cam.x,fl.portal.y-cam.y)/fl.TS);
+  c.save();c.translate(px,py);c.rotate(a);c.fillStyle='#38bdf8';c.shadowColor='#38bdf8';c.shadowBlur=12;c.globalAlpha=.7+.3*Math.sin(performance.now()/220);c.beginPath();c.moveTo(16,0);c.lineTo(-10,-11);c.lineTo(-10,11);c.closePath();c.fill();c.restore();
+  c.save();c.font='bold 11px monospace';c.textAlign='center';c.fillStyle='#e0f2fe';c.shadowColor='#000';c.shadowBlur=4;c.fillText('STARGATE '+d,px-Math.cos(a)*34,py-Math.sin(a)*34+4);c.restore()}
+ const _dq=draw;draw=function(now){_dq(now);try{arrow();mini()}catch(e){}};
+
+ // ---------- panel de ayuda (con pestañas) ----------
+ let tab=0;const TABS=['CONTROLS','STATS & GEAR','MODES','TIPS'];
+ const kr=(ks,t)=>`<div class="hl-k"><span class="kk">${ks.map(k=>`<span class="kc">${k}</span>`).join('')}</span><span>${t}</span></div>`,cd=(c,h,t,w)=>`<div class="hl-c${w?' hl-w':''}" style="--cc:${c}"><b>${h}</b>${t}</div>`;
+ function tabHTML(i){
+  if(i===0)return `<div class="hl-g"><div><div class="hl-s">MOVE &amp; FIGHT</div>${kr([KD('up'),KD('left'),KD('down'),KD('right')],'Move')}${kr(['LMB'],'Fire (hold). Aim with the mouse.')}${kr([KD('q')],'Skill 1 (uses EU)')}${kr([KD('r')],'Skill 2 (uses EU)')}</div>
+  <div><div class="hl-s">INTERFACE</div>${kr([KD('use')],'Use Forge, Vendor or Stargate (stand next to it)')}${kr([KD('matrix')],'Neural Matrix: stats and skill tree')}${kr([KD('loadout')],'Loadout: equip your gear')}${kr([KD('map')],'Full map')}${kr([KD('skip')],'Skip the wave break (everyone alive must press it)')}${kr([KD('controls')],'Rebind keys')}${kr(['ENTER'],'Chat')}${kr(['F1'],'This help')}</div></div>
+  <p class="mu" style="margin-top:12px">Top-right toolbar: ping, FULLSCREEN and MINIMAP on/off.</p>`;
+  if(i===1)return `<div class="hl-g">
+  ${cd('#ef4444','HP','Regenerates slowly. Food drops from enemies heal you, and every level-up heals 30%.')}
+  ${cd('#f59e0b','EU','Powers your two class skills. Regenerates over time.')}
+  ${cd('#fb923c','SCRAP','Dropped by enemies. Spend it at the Vendor (gear, reroll costs 25) and the Forge (overclock). Selling gear returns half its price.')}
+  ${cd('#38bdf8','CIRC','Circuits. You start with 2. Bosses give +2 (mini-bosses and elites in Waves give +1). Each overclock costs 1 CIRC plus scrap.')}
+  ${cd('#4ade80','XP &amp; LEVEL','Kills give XP. Every level gives +1 SP.')}
+  ${cd('#38bdf8','SP','Spend it in the Neural Matrix, max 10 per node: VIT +18 HP, OVC +6% damage, VLT crit, max EU and cooldowns, PLT defense.')}
+  ${cd('#a855f7','SKILL CHOICES','At levels 5, 10, 15, 20 and 25 you pick 1 of 2 upgrades in the Matrix. Respec at the Forge, the Vendor or during a wave break (costs scrap).')}
+  ${cd('#94a3b8','GEAR','Enemies drop gear. Equip it in the Loadout, overclock it at the Forge and buy or sell at the Vendor.')}</div>`;
+  if(i===2)return `<div class="hl-g">
+  ${cd('#f59e0b','TOWER','Climb 15 tiers, floor by floor. Defeat the boss to open the Stargate, then press <kbd>'+KD('use')+'</kbd> at the gate. The minimap and an on-screen arrow point to it.')}
+  ${cd('#38bdf8','WAVES','Endless waves in a square arena. New tier every 3 waves, a mini-boss at 80% of the kills and a full boss every 5th wave. Upgrade at the Forge and Vendor during the break.')}
+  ${cd('#4ade80','DIFFICULTY &amp; MODIFIERS','The host picks them in the lobby (difficulty in Waves, up to 5 modifiers). Harder settings and most modifiers raise your scrap and XP rewards.',1)}</div>`;
+  return `<div class="hl-g">
+  ${cd('#38bdf8','SAFE ZONE','Enemies never spawn there: the dashed circle in Waves, the Forge area in Tower.')}
+  ${cd('#f59e0b','HIDDEN TRAPS','Field Generators scatter traps all over the map. You only see them up close. A trap roots you for 1.5s and then slows you, so kill them early.')}
+  ${cd('#94a3b8','WALLS','Enemies can pass through the inner blocks, but the outer wall stops them.')}
+  ${cd('#4ade80','CONNECTION','If you lose connection you have 90s to reconnect. Meanwhile you stay as an invulnerable ghost.')}
+  ${cd('#e6ebf2','MINIMAP LEGEND','<div class="hl-l"><span><i class="sw" style="background:#fff"></i>you</span><span><i class="sw" style="background:#38bdf8"></i>squad</span><span><i class="sw" style="background:#f87171"></i>enemy</span><span><i class="sw" style="background:#facc15"></i>elite</span><span><i class="sw" style="background:#fb923c"></i>mini-boss</span><span><i class="sw" style="background:#d946ef"></i>boss</span><span><i class="sw" style="background:#10b981"></i>V = Vendor</span><span><i class="sw" style="background:#f97316"></i>F = Forge</span></div>',1)}</div>`}
+ function render(){$('#hlpb').innerHTML=`<div class="hl-h"><h2>HOW TO PLAY</h2><button class="b" id="hlpx">CLOSE [ESC]</button></div><div class="hl-tb">${TABS.map((n,i)=>`<button class="b${i===tab?' p':''}" data-t="${i}">${n}</button>`).join('')}</div><div class="hl-b">${tabHTML(tab)}</div><div class="hl-f">F1 or ESC to close. The game does not pause while this is open.</div>`}
+ document.body.insertAdjacentHTML('beforeend','<div id="hlpm" class="modal hide" style="position:fixed;z-index:80"><div class="pn hlp" id="hlpb"></div></div>'
+  +'<button id="hlpt" class="b hide" title="Help (F1)" style="position:fixed;left:12px;bottom:12px;z-index:50">? HELP [F1]</button>');
+ const hm=$('#hlpm'),setHelp=o=>{if(o){render();for(const k in keys)keys[k]=0}hm.classList.toggle('hide',!o);$('#hlb').classList.toggle('on',!!o)};
+ hm.addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t){tab=+t.dataset.t;render();return}if(e.target===hm||e.target.closest('#hlpx'))setHelp(0)});
+ $('#hlb').addEventListener('click',e=>{e.target.blur();setHelp(hm.classList.contains('hide'))});
+ $('#hlpt').addEventListener('click',e=>{e.target.blur();setHelp(1)});
+ addEventListener('keydown',e=>{if(e.key==='F1'){e.preventDefault();setHelp(hm.classList.contains('hide'))}else if(e.key==='Escape'&&!hm.classList.contains('hide')){e.stopImmediatePropagation();setHelp(0)}},true);
+ // el boton "? HELP" solo se ve fuera de la partida; el minimapa se oculta al salir
+ setInterval(()=>{$('#hlpt').classList.toggle('hide',!!inGame);if(!inGame)mmEl.classList.add('hide')},300);
 })();
 </script>
 </body></html>
