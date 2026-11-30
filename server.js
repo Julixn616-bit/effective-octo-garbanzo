@@ -1,5 +1,5 @@
 // Ampere Ascent - servidor cooperativo sin dependencias. Uso: node server.js
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os');
 const PORT=process.env.PORT||3000,TS=40,W=44,H=32,DT=1/30;
 const TIERS=[['ULV','#d97706','Boiler Works'],['LV','#94a3b8','Steel Mill'],['MV','#38bdf8','Coolant Plant'],['HV','#22c55e','Refinery'],['EV','#f97316','Smeltery'],['IV','#a855f7','Blast Core'],['LuV','#14b8a6','Cleanroom'],['ZPM','#84cc16','Reactor Bay'],['UV','#6366f1','Fusion Ring'],['UHV','#eab308','Vault'],['UEV','#ec4899','Rift Sector'],['UIV','#fb923c','Quantum Core'],['UXV','#60a5fa','Star Array'],['OpV','#d946ef','Singularity'],['MAX','#fbbf24','Sanctum']];
 const lobbies=new Map(),CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -14,7 +14,7 @@ function readFrames(p,cb){
   if(len>8192){p.sock.destroy();return}const mk=b[1]&128;if(mk)off+=4;if(b.length<off+len)return;
   let d=b.slice(off,off+len);if(mk){const m=b.slice(off-4,off);d=Buffer.from(d.map((x,i)=>x^m[i&3]))}
   p.buf=b.slice(off+len);
-  if(op===8){p.sock.end();return}if(op===9)p.sock.write(Buffer.from([0x8a,0]));if(op===1)cb(d.toString())}}
+  if(op===8){p.sock.end();return}if(op===9){if(d.length<126)p.sock.write(Buffer.concat([Buffer.from([0x8a,d.length]),d]))}else if(op===1||op===0){p.fg=op===1?d:Buffer.concat([p.fg||Buffer.alloc(0),d]);if(p.fg.length>8192){p.sock.destroy();return}if(b[0]&128){const s_=p.fg.toString();p.fg=null;cb(s_)}}}}
 const send=(p,o)=>{if(!p.sock)return;try{p.sock.write(frame(JSON.stringify(o)))}catch(e){}};
 const bc=(L,o)=>{const f=frame(JSON.stringify(o));for(const p of L.players.values())if(p.sock)try{p.sock.write(f)}catch(e){}};
 
@@ -27,9 +27,11 @@ const srv=http.createServer((q,r)=>{
  if(u.pathname==='/api/mods')return json(r,MODS);
  if(u.pathname==='/api/leaderboard'){const k=u.searchParams.get('b')||'w1';return json(r,/^(t|w[0-6])$/.test(k)?(LB[k]||[]):[])}
  if(u.pathname==='/api/lobbies')return json(r,[...lobbies.values()].map(info));
- if(u.pathname==='/api/create'){const L={id:mkCode(),name:(u.searchParams.get('name')||'Expedition').slice(0,24),players:new Map(),state:'lobby',mode:'tower',dif:1,mods:[],host:null,floor:1,eid:0};lobbies.set(L.id,L);setTimeout(()=>{if(!L.players.size)lobbies.delete(L.id)},120000);return json(r,{id:L.id})}
+ if(u.pathname==='/api/create'){if(lobbies.size>=40){r.statusCode=503;return json(r,{err:'busy'})}const L={id:mkCode(),name:(u.searchParams.get('name')||'Expedition').slice(0,24),players:new Map(),state:'lobby',mode:'tower',dif:1,mods:[],host:null,floor:1,eid:0};lobbies.set(L.id,L);setTimeout(()=>{if(!L.players.size)lobbies.delete(L.id)},120000);return json(r,{id:L.id})}
  if(u.pathname.startsWith('/sprites/')){const f=path.basename(u.pathname),fp=path.join(__dirname,'sprites',f);if(/^[a-z0-9_]+\.png$/.test(f)&&fs.existsSync(fp)){r.setHeader('Content-Type','image/png');return r.end(fs.readFileSync(fp))}r.statusCode=404;return r.end()}
- r.setHeader('Content-Type','text/html; charset=utf-8');r.end(fs.readFileSync(path.join(__dirname,'index.html')));
+ if(u.pathname!=='/'&&u.pathname!=='/index.html'){r.statusCode=404;return r.end('Not found')}
+ let html;try{html=fs.readFileSync(path.join(__dirname,'index.html'))}catch(e){r.statusCode=500;r.setHeader('Content-Type','text/plain; charset=utf-8');return r.end('No encuentro index.html: ponelo en la misma carpeta que server.js.')}
+ r.setHeader('Content-Type','text/html; charset=utf-8');r.setHeader('Cache-Control','no-store');r.end(html);
 });
 const GRACE=90000; // ms que se guarda a un jugador caido para que pueda volver
 function dropP(L,p,left){
@@ -58,20 +60,21 @@ srv.on('upgrade',(q,sock)=>{
  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+crypto.createHash('sha1').update(q.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')+'\r\n\r\n');
  let p;
  if(back){ // reconexion: mismo jugador, socket nuevo
-  p=rp;const old=p.sock;p.sock=sock;p.buf=Buffer.alloc(0);p.in={};p.last=Date.now();p.dc=0;
+  p=rp;const old=p.sock;p.sock=sock;p.adm=isAdm(sock);p.buf=Buffer.alloc(0);p.in={};p.last=Date.now();p.dc=0;
   if(p.dcT){clearTimeout(p.dcT);p.dcT=0}
   if(old)try{old.destroy()}catch(e){}
-  send(p,{t:'hi',id:p.id,tok:p.tok,tiers:TIERS,cls:CL,gear:GEAR,rc:1});
+  send(p,{t:'hi',id:p.id,tok:p.tok,tiers:TIERS,cls:CL,gear:GEAR,rc:1,adm:p.adm?1:0});
   if(L.state==='active'&&L.fm){send(p,{...L.fm,ti:L.ti,lp:L.lp,fl:L.floor,rc:1});sync(p)}
   send(p,{t:'lobby',...info(L)});
   bc(L,{t:'chat',sys:1,x:p.name+' reconnected.'})}
  else{
   const c=u.searchParams.get('cls');
-  p={id:crypto.randomBytes(3).toString('hex'),tok:crypto.randomBytes(8).toString('hex'),last:Date.now(),dc:0,sock,name:(u.searchParams.get('name')||'Anon').slice(0,14),cls:CL[c]?c:'vanguard',skin:Math.max(0,Math.min(27,parseInt(u.searchParams.get('skin'))||0)),body:Math.max(0,Math.min(31,parseInt(u.searchParams.get('body'))||0)),ready:false,in:{},buf:Buffer.alloc(0)};
+  p={id:crypto.randomBytes(3).toString('hex'),tok:crypto.randomBytes(8).toString('hex'),last:Date.now(),dc:0,sock,name:(u.searchParams.get('name')||'Anon').slice(0,14),cls:CL[c]?c:'vanguard',skin:Math.max(0,Math.min(27,parseInt(u.searchParams.get('skin'))||0)),body:Math.max(0,Math.min(31,parseInt(u.searchParams.get('body'))||0)),ready:false,adm:isAdm(sock),in:{},buf:Buffer.alloc(0)};
   L.players.set(p.id,p);if(!L.host)L.host=p.id;
-  send(p,{t:'hi',id:p.id,tok:p.tok,tiers:TIERS,cls:CL,gear:GEAR});pushLobby(L)}
+  send(p,{t:'hi',id:p.id,tok:p.tok,tiers:TIERS,cls:CL,gear:GEAR,adm:p.adm?1:0});pushLobby(L)}
  attach(L,p,sock)});
 function onMsg(L,p,m){
+ if(m.t==='png'){send(p,{t:'pg',c:+m.c||0});return}
  if(m.t==='chat'){const x=String(m.x==null?'':m.x).replace(/[\x00-\x1f\x7f]+/g,' ').trim().slice(0,120),now=Date.now();if(!x||now-(p.ct||0)<400)return;p.ct=now;bc(L,{t:'chat',id:p.id,n:p.name,c:p.cls,x});return}
  if(m.t==='cls'&&CL[m.v]&&L.state==='lobby'){p.cls=m.v;pushLobby(L)}
  else if(m.t==='skin'){p.skin=Math.max(0,Math.min(27,m.v|0));p.body=Math.max(0,Math.min(31,m.b|0))}
@@ -82,6 +85,7 @@ function onMsg(L,p,m){
  else if(m.t==='modr'&&L.host===p.id&&L.state==='lobby')rollMods(L,m.v);
  else if(m.t==='modc'&&L.host===p.id&&L.state==='lobby'){L.mods=[];pushLobby(L)}
  else if(m.t==='start'&&L.host===p.id&&L.state==='lobby'){const w=[...L.players.values()].filter(q=>q.id!==L.host&&!q.ready).length;if(w)send(p,{t:'toast',text:`Waiting for ${w} player${w>1?'s':''} to be ready.`});else startRun(L)}
+ else if(m.t==='adm')admin(L,p,m);
  else if(m.t==='in'&&L.state==='active'){const a=+m.a;p.in={u:!!m.u,d:!!m.d,l:!!m.l,r:!!m.r,f:!!m.f,a:Number.isFinite(a)?a:0}}
  else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='rpk')respec(L,p);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
 }
@@ -254,7 +258,9 @@ function startRun(L){
 }
 const solid=(L,tx,ty)=>tx<0||ty<0||tx>=L.W||ty>=L.H||L.g[ty*L.W+tx]>=1; // 1=pared, 2=estacion (Forge/Vendor) -> ambas son solidas
 const blk=(L,x,y,r)=>{for(let tx=Math.floor((x-r)/TS);tx<=Math.floor((x+r)/TS);tx++)for(let ty=Math.floor((y-r)/TS);ty<=Math.floor((y+r)/TS);ty++)if(solid(L,tx,ty))return true;return false};
-const mv=(L,o,dx,dy,r)=>{if(o.ty){o.x=Math.max(8,Math.min(L.W*TS-8,o.x+dx));o.y=Math.max(8,Math.min(L.H*TS-8,o.y+dy));return}if(!blk(L,o.x+dx,o.y,r))o.x+=dx;if(!blk(L,o.x,o.y+dy,r))o.y+=dy};
+const mv=(L,o,dx,dy,r)=>{if(o.ty){const m=TS+(o.r||8);o.x=Math.max(m,Math.min(L.W*TS-m,o.x+dx));o.y=Math.max(m,Math.min(L.H*TS-m,o.y+dy));return}/* enemigos: atraviesan los bloques de adentro pero NO el muro exterior */if(!blk(L,o.x+dx,o.y,r))o.x+=dx;if(!blk(L,o.x,o.y+dy,r))o.y+=dy};
+const TRV=150; // las trampas solo se ven a esta distancia
+const inSafe=(L,x,y,m=0)=>L.mode==='waves'?Math.hypot(x-L.W*TS/2,y-L.H*TS/2)<230+m:Math.hypot(x-L.forge.x,y-L.forge.y)<220+m; // zona segura: aro del centro (waves) / area de la Forge (torre)
 const free=(L,minX)=>{for(let i=0;i<200;i++){const x=ri(minX,L.W-2)*TS+TS/2,y=ri(1,L.H-2)*TS+TS/2;if(!blk(L,x,y,18))return{x,y}}return{x:(L.W-6)*TS,y:L.H/2*TS}};
 // c=Piston block (stomp), s=Dynamo Hatch (ranged), x=Battery Buffer (explodes), b=Piston Array (boss, earthquakes)
 // ---- Balance de jefes. En waves el multiplicador de vida/dano SUBE con el tier (los jugadores escalan mas rapido que los enemigos y llegaban a one-shotear todo) ----
@@ -317,7 +323,7 @@ const BOSS_DMG=1.3,BOSS_DMG_T=.09;    // waves: dano del jefe x(1.3 + tier*.09) 
 const BOSS_HP_TW=1.4,BOSS_DMG_TW=1.2; // modo Torre: buff fijo y mas suave
 const MINI_HP=1.6;                    // mini-jefe (waves no multiplo de 5): +60% de vida
 const BOSS_HIT_CAP=.12,MINI_HIT_CAP=.3; // un solo golpe no puede sacar mas de este % de la vida maxima del jefe / mini-jefe / elite
-const NEWEN={k:{hp:55,dmg:14,spd:80,r:13},h:{hp:32,dmg:0,spd:68,r:12},v:{hp:75,dmg:0,spd:55,r:15}}; // k=Rammer (carga), h=Mender (cura), v=Summoner (invoca)
+const NEWEN={k:{hp:55,dmg:14,spd:80,r:13},h:{hp:32,dmg:0,spd:68,r:12},v:{hp:75,dmg:0,spd:55,r:15},n:{hp:14,dmg:0,spd:58,r:11},t:{hp:38,dmg:10,spd:68,r:13},g:{hp:42,dmg:6,spd:64,r:13}}; // k=Rammer (carga), h=Mender (cura), v=Summoner (invoca)
 const mkEn0=(L,ty,pos)=>{const DF=dfO(L),N=NEWEN[ty],W_=L.mode==='waves',B=ty==='b',M=ty==='m',sc=(1+L.ti*.55)*(1+L.lp*2)*(W_?1+((L.wv.n-1)%3)*.18:1),co=W_&&(B||M)?1+.6*(L.players.size-1):1,bh=B?(W_?BOSS_HP+L.ti*BOSS_HP_T:BOSS_HP_TW):M?MINI_HP:1,bd=B?(W_?BOSS_DMG+L.ti*BOSS_DMG_T:BOSS_DMG_TW):1,hp=Math.round((N?N.hp:B?700:M?260:ty==='s'?24:ty==='x'?20:40)*sc*co*bh*DF.hp);return{id:++L.eid,ty,x:pos.x,y:pos.y,hp,mhp:hp,dmg:(N?N.dmg:B?16:M?14:ty==='s'?8:ty==='x'?30:10)*sc*.9*bd*DF.dm,spd:N?N.spd+L.ti*1.5:B?70:M?85:ty==='s'?75:ty==='x'?120:90+L.ti*2,r:N?N.r:B?30:M?20:13,cd:rnd(0,1.5),cc:0,sk:rnd(1,3),wu:0,qt:4,sl:0,bu:0,tt:0}};
 const mkEn=(L,ty,pos)=>{const e=mkEn0(L,ty,pos),f=L.mf; // aplica los modificadores de run a cada enemigo nuevo
  if(ty==='c'){e.ro=Math.random()<.4?'f':'c';e.fs=Math.random()<.5?1:-1} // Piston: 'c' persigue directo, 'f' flanquea (va por el costado/espalda y recien ahi ataca)
@@ -350,9 +356,9 @@ function genFloor(L){
  for(let x=1;x<W-1;x++)for(let y=H/2-1;y<=H/2+1;y++)g[y*W+x]=0; // pasillo central: boss libre y camino garantizado forge->portal
  // Forge y Vendor ocupan una baldosa solida cada uno (centrada en la baldosa, no en el borde) y estan separados 120px
  g[14*W+3]=2;g[17*W+3]=2;
- L.g=g;L.pr=[];L.fx=[];L.tu=[];L.qk=[];L.zn=[];L.ev=[];L.dr=[];L.hk=[];L.ss=[];L.hz=[];L.forge={x:3*TS+TS/2,y:14*TS+TS/2};L.vend={x:3*TS+TS/2,y:17*TS+TS/2};L.portal={x:(W-4)*TS,y:H/2*TS,on:false};
+ L.g=g;L.pr=[];L.fx=[];L.tu=[];L.qk=[];L.zn=[];L.ev=[];L.dr=[];L.hk=[];L.ss=[];L.hz=[];L.trp=[];L.forge={x:3*TS+TS/2,y:14*TS+TS/2};L.vend={x:3*TS+TS/2,y:17*TS+TS/2};L.portal={x:(W-4)*TS,y:H/2*TS,on:false};
  L.en=[];const n=Math.min(40,8+L.floor*2);
- for(let i=0;i<n;i++){const r=Math.random(),ty_=r<.22?'s':r<.34?'x':r<.42?'k':r<.48?'h':r<.53?'v':'c';L.en.push((Math.random()<.08?mkElite:mkEn)(L,ty_,free(L,12)))}
+ for(let i=0;i<n;i++){const r=Math.random(),ty_=r<.22?'s':r<.34?'x':r<.42?'k':r<.48?'h':r<.53?'v':r<.57?'n':r<.62?'t':r<.66?'g':'c';L.en.push((Math.random()<.08?mkElite:mkEn)(L,ty_,free(L,12)))}
  L.en.push(mkBoss(L,{x:(W-10)*TS,y:H/2*TS},BK[(L.floor-1)%BK.length]));
  let i=0;for(const p of L.players.values()){p.x=L.forge.x+80;p.y=H/2*TS+(i++-1.5)*34;if(!p.alive){p.alive=true;p.hp=p.mhp*.5}p.in={};p.shop=stock(L);sync(p)}
  bc(L,L.fm={t:'floor',mode:'tower',grid:Array.from(g).join(''),W:L.W,H:L.H,TS,fl:L.floor,ti:L.ti,lp:L.lp,forge:L.forge,vend:L.vend,portal:L.portal});
@@ -368,6 +374,77 @@ function rammerTick(L,e,t,bd,a,alive){
  for(const p of alive)if(p.alive&&!e.chit.has(p.id)&&near(p,e,e.r+16)){e.chit.add(p.id);hurtP(L,p,e.dmg*1.6)}
  if(e.ct<=0||Math.hypot(e.x-x0,e.y-y0)<Math.hypot(sx,sy)*.3){e.cs=0;e.sk=e.el?rnd(1.5,2.2):rnd(2.5,3.5);e.st=.6;L.fx.push(['r',Math.round(e.x),Math.round(e.y),26,'#94a3b8'])}
  return true}
+// ---- Enemigos nuevos: n=Laser Engraver (francotirador), t=Forming Press (trampas de oso), g=Energy Siphon (drena EU) ----
+function hurtPct(L,p,pct){if(!p.alive||p.dc)return;let d=p.mhp*pct;p.tk=(p.tk||0)+d;if(p.sh>0){const a=Math.min(p.sh,d);p.sh-=a;d-=a}p.hp-=d;if(p.hp<=0){p.hp=0;p.alive=false}} // % de vida maxima: ignora armadura (el escudo si lo absorbe)
+function clearLine(L,e,t){const dx=t.x-e.x,dy=t.y-e.y,d=Math.hypot(dx,dy)||1;for(let k=16;k<d;k+=14)if(blk(L,e.x+dx*k/d,e.y+dy*k/d,2))return false;return true}
+function sniperTick(L,e,t,bd,a,sp,alive){
+ if(!e.sn){ // se mantiene lejos; si tiene linea de vision empieza a apuntar
+  e.fa=a;e.cs=0;
+  const s=bd>470?1:bd<340?-1:0;if(s)mv(L,e,Math.cos(a)*sp*s,Math.sin(a)*sp*s,e.r*.8);
+  if(e.sk<=0&&bd<560&&bd>150&&clearLine(L,e,t)){e.sn={t:0,T:e.el?1.4:1.8,a:a,len:760,tid:t.id};e.cs=1}
+  return}
+ const S=e.sn,tg=L.players.get(S.tid);
+ if(!tg||!tg.alive||tg.dc){e.sn=null;e.cs=0;e.sk=1.5;return}
+ S.t+=DT;
+ if(S.t<S.T*.62){const w=Math.atan2(tg.y-e.y,tg.x-e.x),df=Math.atan2(Math.sin(w-S.a),Math.cos(w-S.a));S.a+=Math.max(-2.4*DT,Math.min(2.4*DT,df))} // sigue al objetivo; al fijarse (cs=2) hay que salirse de la linea
+ else e.cs=2;
+ e.fa=S.a;
+ let len=760;for(let d=16;d<=760;d+=12){if(blk(L,e.x+Math.cos(S.a)*d,e.y+Math.sin(S.a)*d,2)){len=d;break}}S.len=len;
+ if(S.t>=S.T){
+  const x0=e.x,y0=e.y,ca=Math.cos(S.a),sa=Math.sin(S.a);
+  L.fx.push(['c',Math.round(x0),Math.round(y0),Math.round(x0+ca*len),Math.round(y0+sa*len)],['q']);
+  for(const p of alive)if(p.alive&&!p.dc){const dx=p.x-x0,dy=p.y-y0,pr=dx*ca+dy*sa,pd=Math.abs(-dx*sa+dy*ca);
+   if(pr>0&&pr<=len&&pd<16){hurtPct(L,p,.5);fxT(L,p.x,p.y-24,'SNIPED! -50%','#ef4444')}}
+  e.sn=null;e.cs=0;e.sk=e.el?4.5:6.5;e.st=.5}}
+function trapperTick(L,e,t,bd,a,sp,alive){
+ e.fa=a;
+ // patrulla: va de punto en punto por todo el mapa y va dejando trampas ocultas en el camino
+ e.wt=(e.wt||0)-DT;
+ if(!e.wp||e.wt<=0||Math.hypot(e.wp.x-e.x,e.wp.y-e.y)<40){let q=null;for(let i=0;i<12;i++){q=free(L,2);if(!inSafe(L,q.x,q.y,60))break}e.wp=q;e.wt=rnd(6,10)}
+ let ma=Math.atan2(e.wp.y-e.y,e.wp.x-e.x),sp2=sp;
+ if(bd<170){ma=a+Math.PI;sp2=sp*1.25} // si un jugador se le acerca, se aleja
+ mv(L,e,Math.cos(ma)*sp2,Math.sin(ma)*sp2,e.r*.8);
+ if(e.cd>0)return;
+ const trp=L.trp=L.trp||[],mine=trp.filter(q=>q.own===e.id);
+ if(inSafe(L,e.x,e.y,60)||blk(L,e.x,e.y,14)||trp.some(q=>Math.hypot(q.x-e.x,q.y-e.y)<70)){e.cd=.4;return}
+ if(trp.length>=40){e.cd=1;return}
+ if(mine.length>=(e.el?12:8))mine[0].life=0; // si ya puso todas, recicla la mas vieja
+ e.cd=e.el?1.4:2.2;
+ trp.push({x:e.x+rnd(-8,8),y:e.y+rnd(-8,8),r:24,arm:1,life:70,own:e.id,d:e.dmg*.5})} // sin efecto visual: la trampa es invisible hasta que te acercas
+function trapTick(L){
+ const trp=L.trp;if(!trp||!trp.length)return;
+ for(const q of trp){q.life-=DT;if(q.arm>0){q.arm-=DT;continue}
+  for(const p of L.players.values()){if(!p.alive||p.dc)continue;
+   if(Math.hypot(p.x-q.x,p.y-q.y)<q.r+10){q.life=0;p.rt=1.5;p.slw=4;p.x=q.x;p.y=q.y;hurtP(L,p,q.d); // atrapado: no puede moverse 1.5s (puede disparar) y despues va lento 4s
+    L.fx.push(['r',Math.round(q.x),Math.round(q.y),40,'#f59e0b'],['q']);fxT(L,p.x,p.y-24,'SNARED!','#f59e0b');break}}}
+ L.trp=trp.filter(q=>q.life>0)}
+function siphonTick(L,e,t,bd,a,sp,alive){
+ e.fa=a;
+ const s=bd>300?1:bd<200?-1:0;let dx=Math.cos(a)*s,dy=Math.sin(a)*s;
+ e.sw=(e.sw||rnd(1,3))-DT;if(e.sw<=0){e.sw=rnd(1.5,3.2);e.fs=-(e.fs||1)}
+ dx+=Math.cos(a+Math.PI/2)*(e.fs||1)*.6;dy+=Math.sin(a+Math.PI/2)*(e.fs||1)*.6;
+ mv(L,e,dx*sp,dy*sp,e.r*.8);
+ if(bd<360&&t.alive){e.lk=t.id;t.eu=Math.max(0,t.eu-(e.el?42:30)*DT); // canaliza: drena EU mientras este a menos de 360px
+  if(t.eu<=0&&e.cd<=0){e.cd=.8;hurtP(L,t,e.dmg*.6);L.fx.push(['r',Math.round(t.x),Math.round(t.y),22,'#facc15'])}} // sin EU recibe descargas
+ else e.lk=0}
+// ---- Panel de admin (tecla F2 en el cliente): solo para conexiones desde esta misma PC (localhost). Para permitir a todos: ADMIN_ALL=1 node server.js ----
+const isAdm=sk=>process.env.ADMIN_ALL==='1'||/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(sk.remoteAddress||'');
+function admin(L,p,m){
+ if(!p.adm||L.state!=='active'||!p.alive)return;
+ const T=x=>send(p,{t:'toast',text:'ADMIN: '+x});
+ if(m.a==='clear'){const n=L.en.length;L.en=[];L.trp=[];return T(n+' enemies removed')}
+ if(m.a!=='spawn')return;
+ const ty=String(m.ty);if(!['c','m','s','x','k','h','v','n','t','g','b'].includes(ty))return;
+ const bk=BK.includes(m.bk)?m.bk:'p',el=(m.el&&ty!=='m'&&ty!=='b')?1:0,n=Math.max(1,Math.min(10,(m.n|0)||1));
+ if(L.en.length+n>120)return T('too many enemies');
+ for(let i=0;i<n;i++){
+  const a=(p.in&&Number.isFinite(p.in.a)?p.in.a:0)+(n>1?(i-(n-1)/2)*.4:0);
+  let pos=null;for(let d=ty==='b'?340:240;d>=0&&!pos;d-=60){const x=Math.max(24,Math.min(L.W*TS-24,p.x+Math.cos(a)*d)),y=Math.max(24,Math.min(L.H*TS-24,p.y+Math.sin(a)*d));if(!blk(L,x,y,16))pos={x,y}}
+  if(!pos)pos={x:p.x,y:p.y};
+  if(ty==='b'&&L.mode==='waves'&&(bk==='u'||bk==='a'||bk==='r'))pos={x:ANW*TS/2,y:AN*TS/2}; // estos jefes usan el centro de la arena en waves (igual que spawnE)
+  const e=el?mkElite(L,ty,pos):ty==='b'?mkBoss(L,pos,bk):mkEn(L,ty,pos);L.en.push(e);
+  L.fx.push(['r',Math.round(pos.x),Math.round(pos.y),ty==='b'||el?70:34,'#a78bfa'])}
+ T(n+'x '+(ty==='b'?BN[bk]:ty)+(el?' (elite)':'')+' spawned')}
 function supportTick(L,e,t,bd,a,sp,alive){
  e.fa=a;
  const s=bd>330?1:bd<210?-1:0;if(s)mv(L,e,Math.cos(a)*sp*s,Math.sin(a)*sp*s,e.r*.8);
@@ -638,12 +715,12 @@ function startWaves(L){
  for(const[x,y]of[[6,6],[7,6],[23,6],[24,6],[6,24],[7,24],[23,24],[24,24]])set(x,y) // diagonales
  set(13,15,2);set(17,15,2);                              // Vendor | Forge (baldosas solidas)
  const C=ANW*TS/2,CY=AN*TS/2;
- L.g=g;L.pr=[];L.fx=[];L.tu=[];L.qk=[];L.zn=[];L.ev=[];L.dr=[];L.hk=[];L.ss=[];L.hz=[];L.en=[];
+ L.g=g;L.pr=[];L.fx=[];L.tu=[];L.qk=[];L.zn=[];L.ev=[];L.dr=[];L.hk=[];L.ss=[];L.hz=[];L.trp=[];L.en=[];
  L.vend={x:(13+OX)*TS+TS/2,y:15*TS+TS/2};L.forge={x:(17+OX)*TS+TS/2,y:15*TS+TS/2};L.portal={x:-9999,y:-9999,on:false};
  L.wv={n:0,st:'break',t:6,tot:0,q:0,k:0,bs:0,cap:0,sp:0,int:1,boss:'m'};
  L.ti=tierOf(1);L.lp=0;
  let i=0;for(const p of L.players.values()){p.x=C+(i++-(L.players.size-1)/2)*40;p.y=CY-120;p.alive=true;p.hp=p.mhp;p.eu=p.S.meu;p.skip=0;p.in={};p.shop=stock(L);sync(p)}
- bc(L,L.fm={t:'floor',mode:'waves',waves:1,grid:Array.from(g).join(''),W:ANW,H:AN,TS,fl:1,ti:L.ti,lp:0,forge:L.forge,vend:L.vend,portal:L.portal,sp:SPAWN,ring:230});
+ bc(L,L.fm={t:'floor',mode:'waves',waves:1,grid:Array.from(g).join(''),W:ANW,H:AN,TS,fl:1,ti:L.ti,lp:0,forge:L.forge,vend:L.vend,portal:L.portal,sp:[],ring:230});
  bc(L,{t:'toast',text:`INFINITE WAVES [${DIFFS[dfI(L)][0].toUpperCase()}]: survive. First wave in 6s.`});
 }
 function startWave(L){
@@ -654,9 +731,10 @@ function startWave(L){
  bc(L,{t:'wave',n:w.n,ti:L.ti,lp:L.lp,boss:w.boss,tot:w.tot});
 }
 function spawnE(L,ty,el,xr,bk){
- const al=[...L.players.values()].filter(p=>p.alive),pts=SPAWN.slice().sort(()=>Math.random()-.5);
- const s=pts.find(q=>al.every(p=>Math.hypot(p.x-q.x,p.y-q.y)>380))||pts.sort((a,b)=>Math.min(...al.map(p=>Math.hypot(p.x-b.x,p.y-b.y)))-Math.min(...al.map(p=>Math.hypot(p.x-a.x,p.y-a.y))))[0];
- let pos={x:s.x+rnd(-45,45),y:s.y+rnd(-45,45)};if(blk(L,pos.x,pos.y,16))pos={x:s.x,y:s.y};
+ const al=[...L.players.values()].filter(p=>p.alive),dmin=q=>al.length?Math.min(...al.map(p=>Math.hypot(p.x-q.x,p.y-q.y))):1e9;
+ let pos=null,best=null,bs=-1; // punto al azar de todo el mapa: nunca en una pared, lejos de la zona segura y (si se puede) a >380px de los jugadores
+ for(let i=0;i<60&&!pos;i++){const q={x:ri(1,L.W-2)*TS+TS/2,y:ri(1,L.H-2)*TS+TS/2};if(blk(L,q.x,q.y,16)||inSafe(L,q.x,q.y,140))continue;const d=dmin(q);if(d>380)pos=q;else if(d>bs){bs=d;best=q}}
+ if(!pos)pos=best||free(L,1);
  if(ty==='b'&&(bk==='u'||bk==='a'||bk==='r'))pos={x:ANW*TS/2,y:AN*TS/2};const nm_=el?mkElite(L,ty,pos):ty==='b'?mkBoss(L,pos,bk||'p'):mkEn(L,ty,pos);if(xr)nm_.xr=1;L.en.push(nm_);L.fx.push(['r',Math.round(pos.x),Math.round(pos.y),ty==='b'||el?70:34,ty==='b'||ty==='m'||el?'#ef4444':'#fbbf24']);
 }
 function waveTick(L){
@@ -666,10 +744,10 @@ function waveTick(L){
  w.k=w.tot-w.q-reg;w.sp-=DT; // bajas = total - pendientes - vivos (cuenta tambien las explosiones de Battery Buffer)
  if(w.q>0&&reg<w.cap&&w.sp<=0){
   const n=Math.min(w.q,1+(w.n>6)+(w.n>14)+(w.n>25)),ps=Math.min(.35,.18+w.n*.01),px=w.n<3?0:Math.min(.18,.06+w.n*.006);
-  for(let i=0;i<n;i++){const r=Math.random(),pk=Math.min(.16,.07+w.n*.01),ph=w.n>=2?Math.min(.09,.04+w.n*.006):0,pv=w.n>=3?Math.min(.08,.03+w.n*.005):0;let q=px;const el=Math.random()<((w.n>=3?Math.min(.08,.02+w.n*.004):0)+(L.mf&&L.mf.elite?.1:0));spawnE(L,r<px?'x':r<(q+=ps)?'s':r<(q+=pk)?'k':r<(q+=ph)?'h':r<(q+=pv)?'v':'c',el)}
+  for(let i=0;i<n;i++){const r=Math.random(),pk=Math.min(.16,.07+w.n*.01),ph=w.n>=2?Math.min(.09,.04+w.n*.006):0,pv=w.n>=3?Math.min(.08,.03+w.n*.005):0,pn=w.n>=4?Math.min(.06,.02+w.n*.004):0,pt=w.n>=3?Math.min(.07,.03+w.n*.005):0,pg=w.n>=5?Math.min(.06,.02+w.n*.004):0;let q=px;const el=Math.random()<((w.n>=3?Math.min(.08,.02+w.n*.004):0)+(L.mf&&L.mf.elite?.1:0));spawnE(L,r<px?'x':r<(q+=ps)?'s':r<(q+=pk)?'k':r<(q+=ph)?'h':r<(q+=pv)?'v':r<(q+=pn)?'n':r<(q+=pt)?'t':r<(q+=pg)?'g':'c',el)}
   w.q-=n;w.sp=w.int}
  if(!w.bs&&w.k>=Math.ceil(w.tot*.8)){ // al 80% de bajas aparece el (mini) jefe
-  w.bs=1;const EL_=['m','k','h','v','s','x'],ELN={m:'Piston',k:'Rammer',h:'Mender',v:'Summoner',s:'Dynamo Hatch',x:'Battery Buffer'},vt=w.boss==='b'?'b':EL_[Math.floor(Math.random()*EL_.length)];
+  w.bs=1;const EL_=['m','k','h','v','s','x','n','t','g'],ELN={m:'Piston',k:'Rammer',h:'Mender',v:'Summoner',s:'Dynamo Hatch',x:'Battery Buffer',n:'Emitter',t:'Field Generator',g:'Energy Cluster'},vt=w.boss==='b'?'b':EL_[Math.floor(Math.random()*EL_.length)];
   if(vt==='b'||vt==='m')spawnE(L,vt,0,0,w.bk);else spawnE(L,vt,1,1);
   if(L.mf&&L.mf.escort)for(let k=0;k<(vt==='b'?2:1);k++)spawnE(L,EL_[Math.floor(Math.random()*EL_.length)],1,1);
   bc(L,{t:'toast',text:vt==='b'?`WARNING: ${BN[w.bk].toUpperCase()} (BOSS) incoming!`:`WARNING: Elite ${ELN[vt]} (mini-boss) incoming!`});L.fx.push(['q'])}
@@ -693,7 +771,7 @@ function tick(L){
  L.t++;const ps=[...L.players.values()];
  for(const p of ps){if(!p.alive)continue;const i=p.in,c=CL[p.cls];
   const mx=(i.r?1:0)-(i.l?1:0),my=(i.d?1:0)-(i.u?1:0),m=Math.hypot(mx,my);
-  if(m){const s=(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*(L.mf?(L.mf.heavy?.85:1)*(L.mf.turbo?1.25:1):1)*DT/m;mv(L,p,mx*s,my*s,13)}
+  if(p.rt>0)p.rt-=DT;if(p.slw>0)p.slw-=DT;if(m&&!(p.rt>0)){const s=(p.slw>0?.5:1)*(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*(L.mf?(L.mf.heavy?.85:1)*(L.mf.turbo?1.25:1):1)*DT/m;mv(L,p,mx*s,my*s,13)}
   const CD=L.mf?(L.mf.over?.7:1)*(L.mf.turbo?1.25:1):1;p.cd-=DT*(L.mf&&L.mf.turbo?1.25:1);p.qcd-=DT*CD;p.rcd-=DT*CD;p.ov-=DT;if(p.cb>0)p.cb-=DT;if(p.fr>0){p.fr-=DT;p.qcd-=DT}if(p.pyT>0)p.pyT-=DT;p.eu=Math.min(p.S.meu,p.eu+(8+p.S.eu)*DT*(L.mf?(L.mf.brown?.5:1)*(L.mf.charge?2:1):1));if(p.sh>0){p.shT-=DT;if(p.shT<=0)p.sh=0}
   p.hp=Math.min(p.mhp,p.hp+(.4+p.S.df*.02+p.S.rg)*DT*(L.mf&&L.mf.noreg?0:1));
   if(i.f&&p.cd<=0)fire(L,p,c,i.a||0)}
@@ -718,9 +796,12 @@ function tick(L){
   let t=null,bd=1e9;const tg=e.tt>0&&L.players.get(e.tg);
   if(tg&&tg.alive){t=tg;bd=Math.hypot(tg.x-e.x,tg.y-e.y)}
   else for(const p of alive)if(p.alive){const d=Math.hypot(p.x-e.x,p.y-e.y);if(d<bd){bd=d;t=p}}
-  if(!t)break;e.cd-=DT;e.cc-=DT;e.sk-=DT;e.sl-=DT;e.tt-=DT;if((e.st||0)>0){e.st-=DT;continue}if(bd>720&&L.mode!=='waves')continue; // en la arena siempre persiguen
+  if(!t)break;e.cd-=DT;e.cc-=DT;e.sk-=DT;e.sl-=DT;e.tt-=DT;if((e.st||0)>0){e.st-=DT;continue}if(bd>720&&L.mode!=='waves'&&e.ty!=='t')continue; // en la arena siempre persiguen
   const a=Math.atan2(t.y-e.y,t.x-e.x),sp=e.spd*DT*(e.sl>0?.4:1);
   if(e.ty==='h'||e.ty==='v'){supportTick(L,e,t,bd,a,sp,alive);continue}
+  if(e.ty==='n'){sniperTick(L,e,t,bd,a,sp,alive);continue}
+  if(e.ty==='t'){trapperTick(L,e,t,bd,a,sp,alive);continue}
+  if(e.ty==='g'){siphonTick(L,e,t,bd,a,sp,alive);continue}
   if(e.ty==='k'&&rammerTick(L,e,t,bd,a,alive))continue;
   if(e.ty==='b'&&e.bk==='f'){furnaceTick(L,e,t,bd,a,sp,alive);continue}
   if(e.ty==='b'&&e.bk==='u'){turbineTick(L,e,t,bd,a,alive);continue}
@@ -747,7 +828,7 @@ function tick(L){
     if(e.cd<=0){e.cd=2;const o=rnd(0,6);for(let k=0;k<12;k++)eshot(L,e,o+k*Math.PI/6,e.dmg*.6,230);for(const s of[-.2,0,.2])eshot(L,e,a+s,e.dmg,330)}
     if(e.qt<=0){e.qt=6;L.qk.push({x:e.x,y:e.y,r:0,v:260,max:560,d:e.dmg*1.3,g:rnd(-Math.PI,Math.PI),h:new Set()});L.fx.push(['q'])}}}}
  L.en=L.en.filter(e=>!e.dead);
- zoneTick(L);hzTick(L);evTick(L);stormTick(L);
+ zoneTick(L);hzTick(L);evTick(L);stormTick(L);trapTick(L);
  if(L.mode==='waves')waveTick(L);
  if(L.t%2===0){
   bc(L,{t:'s',pt:L.portal.on?1:0,fx:L.fx,wv:L.mode==='waves'?[L.wv.n,L.wv.st==='break'?1:0,L.wv.k,L.wv.tot,Math.ceil(Math.max(0,L.wv.t)),L.wv.bs,Math.ceil(L.wv.tot*.8)]:0,
@@ -755,11 +836,14 @@ function tick(L){
    e:L.en.map(e=>[e.id,e.ty,Math.round(e.x),Math.round(e.y),Math.round(e.hp),e.mhp,e.sl>0?1:0,e.bu>0?1:0,e.wu>0?1:0,e.r,e.st>0?1:0,e.cs|0,+(e.fa||0).toFixed(2),e.el?1:0,e.bk||0,e.ty==='b'?(e.bk==='u'?e.rpm:e.ph|0):0,e.ex>0?1:0]),
    b:L.pr.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),b.r,b.col]),
    bh:(L.hz||[]).map(h=>h.k==='w'?['w',Math.round(h.x),Math.round(h.y),h.r,+(1-h.t/h.max).toFixed(2)]:h.k==='f'?['f',Math.round(h.x),Math.round(h.y),h.r,+(h.life/h.max).toFixed(2)]:['g',Math.round(h.x),Math.round(h.y),Math.round(h.r),+h.g0.toFixed(2),h.n,h.hw]),
+   sn:L.en.filter(e=>e.sn&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),+e.sn.a.toFixed(3),e.cs|0,+(e.sn.t/e.sn.T).toFixed(2),Math.round(e.sn.len)]),
+   sg:L.en.filter(e=>e.lk&&!e.dead).map(e=>{const p=L.players.get(e.lk);return p?[Math.round(e.x),Math.round(e.y),Math.round(p.x),Math.round(p.y)]:null}).filter(Boolean),
    ry:L.en.filter(e=>e.ry&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),+e.ry.a.toFixed(3),e.ry.n,e.ry.st,e.ry.len,+e.ry.fr.toFixed(2)]),
    as:L.en.filter(e=>e.as&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),e.as.st,+(e.as.st===1?1-e.as.t/e.as.T:0).toFixed(2),e.as.i%3,e.as.q|0,e.r]),
    fu:L.en.filter(e=>e.fu&&!e.dead).map(e=>[Math.round(e.x),Math.round(e.y),+e.fu.a.toFixed(3),e.fu.st===2?0:e.fu.n,Math.round(e.fu.R),e.fu.st,Math.round(e.fu.zr),e.fu.zc]),
    k:L.qk.map(q=>[Math.round(q.x),Math.round(q.y),Math.round(q.r),+q.g.toFixed(2)]),
    u:L.tu.map(u=>[Math.round(u.x),Math.round(u.y)]),z:(L.zn||[]).map(z=>[z.k,Math.round(z.x),Math.round(z.y),Math.round(z.r),+(z.life/z.max).toFixed(2),z.col]),l:L.dr.map(d=>[Math.round(d.x),Math.round(d.y),d.it.t,d.it.k,isp(d.it)]),h:(L.hk||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life),k.f|0]),ss:(L.ss||[]).map(k=>[Math.round(k.x),Math.round(k.y),Math.round(k.life)])});
+  const TR=L.trp||[];for(const p of ps){if(!p.sock)continue;const v=p.alive?TR.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<TRV).map(q=>[Math.round(q.x),Math.round(q.y),q.arm>0?0:1,Math.round(q.life),+(1-Math.hypot(q.x-p.x,q.y-p.y)/TRV).toFixed(2)]):[];if(v.length||p.tpn)send(p,{t:'tp',tp:v});p.tpn=v.length} // trampas ocultas: cada jugador solo recibe las que tiene cerca
   L.fx=[]}
  const conn=ps.filter(p=>!p.dc);if(conn.length&&!conn.some(p=>p.alive)){L.state='over';try{lbAdd(L,ps)}catch(e){console.error(e)}
   bc(L,{t:'over',mode:L.mode,df:L.mode==='waves'?dfI(L):null,bk:L.bossK|0,mods:L.mods||[],mw:+(L.mrw||1).toFixed(2),fl:L.mode==='waves'?L.wv.n:L.floor,ti:L.ti,tm:Math.round(L.t/30),st:ps.map(p=>({id:p.id,name:p.name,kills:p.kills,lvl:p.lvl,tier:p.eqw.t,dmg:Math.round(p.dd||0),tk:Math.round(p.tk||0)}))});
@@ -768,4 +852,7 @@ function tick(L){
 setInterval(()=>{for(const L of lobbies.values())if(L.state==='active')try{tick(L)}catch(e){console.error(e)}},1000/30);
 setInterval(()=>{const n=Date.now();for(const L of lobbies.values())for(const p of L.players.values()){if(!p.sock)continue;if(n-(p.last||n)>30000){try{p.sock.destroy()}catch(e){}continue}try{p.sock.write(Buffer.from([0x89,0]))}catch(e){}}},10000);
 process.on('uncaughtException',e=>console.error(e));
-srv.listen(PORT,()=>console.log(`Ampere Ascent listo: http://localhost:${PORT}`));
+srv.on('error',e=>{if(e.code==='EADDRINUSE'){console.error(`El puerto ${PORT} ya esta en uso (¿hay otro servidor abierto?). Cerralo o usa otro puerto: set PORT=3001 && node server.js`);process.exit(2)}console.error(e);process.exit(1)});
+srv.listen(PORT,()=>{console.log(`Ampere Ascent listo: http://localhost:${PORT}`);
+ const ips=[];for(const l of Object.values(os.networkInterfaces()))for(const a of l||[])if(a.family==='IPv4'&&!a.internal)ips.push(a.address);
+ if(ips.length){console.log('Para jugar con amigos en la misma red (WiFi/LAN), pasales:');for(const ip of ips)console.log(`   http://${ip}:${PORT}`);console.log('(Si Windows pregunta por el Firewall, permiti el acceso a Node.js en redes privadas.)')}});
