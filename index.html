@@ -530,7 +530,7 @@ const _os=onSnap;onSnap=function(){_os();const m=snap.p.find(p=>p[0]===me);if(!m
  qk=snap.k||[];tu=snap.u||[];lt=snap.l||[];
  const[,,k,px,py,,hp,mh,eu,,lv,,sh,sc,qc,rc,wt,at,dm,df,pts,ql,rl,cr,meu,xp,sp]=m,C=CL[k],dq=(o,r)=>Math.hypot(px-o.x,py-o.y)<r,cd=v=>v>0?`<div class="cd">${Math.ceil(v)}</div>`:'';
  $('#hl').innerHTML=bar('HP',hp+(sh?'+'+sh:''),mh,hp/mh,'#ef4444')+bar('EU',eu,meu||100,eu/(meu||100),'#f59e0b')+`<div class="r2"><span>LV${lv}</span><span>DMG ${dm} | DEF ${df} | CRIT ${cr}%</span></div><div class="r2"><span>WPN${tb(wt)} ARM${tb(at)}</span><span style="color:var(--cy)">SP ${sp} | CIRC ${pts}</span></div><div class="r2"><span style="color:var(--or)">SCRAP ${sc}</span><span class="mu">${KD('loadout')}: Forge</span></div>`;
- $('#bar').innerHTML=`<div class="sl"><b>LMB</b>FIRE</div><div class="sl q"><b>${KD('q')}</b>${C.q.n.split(' ')[0]}${cd(qc)}</div><div class="sl r"><b>${KD('r')}</b>${C.r.n.split(' ')[0]}${cd(rc)}</div><div class="sl"><b>${KD('use')}</b>USE</div><div class="sl"><b>${KD('loadout')}</b>FORGE</div><div class="sl"><b>${KD('matrix')}</b>MATRIX${sp||(ME&&Math.min(5,Math.floor(lv/5))>(ME.pk||[]).length)?' !':''}</div>`;
+ $('#bar').innerHTML=`<div class="sl"><b>LMB</b>FIRE</div><div class="sl q"><b>${KD('q')}</b>${C.q.n.split(' ')[0]}${cd(qc)}</div><div class="sl r"><b>${KD('r')}</b>${C.r.n.split(' ')[0]}${cd(rc)}</div><div class="sl"><b>${KD('use')}</b>USE</div><div class="sl"><b>${KD('loadout')}</b>FORGE</div><div class="sl"><b>${KD('matrix')}</b>MATRIX${sp||(ME&&Math.min(5,Math.floor(lv/5))>(ME.pk||[]).length)||bpend(lv)?' !':''}</div>`;
  let pr='';const ns=sta(px,py);if(ns==='forge')pr='[E] Assembly Forge: overclock at -25%';else if(ns==='shop')pr='[E] ME Supply Vendor: buy gear';else if(dq(fl.portal,80))pr=snap.pt?`[E] Ascend to floor ${fl.fl+1}`:'Stargate locked: defeat the boss';
  $('#pr').textContent=pr;$('#pr').classList.toggle('hide',!pr);
  if(pk==='shop'&&!dq(fl.vend,130))pk=null;rp(m)};
@@ -1052,7 +1052,7 @@ function fxTxt(f){const[k,n,o,v]=f,sg=x=>(x>0?'+':'')+x;
  const pre=k.toUpperCase()+' ';
  if(o==='*')return pre+(TFL[n]||n)+' '+sg(Math.round((v-1)*100))+'%';
  return pre+(TFL[n]||n)+' '+(TFR.has(n)?sg(Math.round(v*100))+'%':sg(v)+(TSEC.has(n)?'s':''))}
-const fxGood=f=>{const[k,n,o,v]=f,d=o==='*'?v-1:v,inv=k!=='s'&&(n==='cd'||n==='eu'||n==='charge');return inv?d<0:d>0};
+const fxGood=f=>{const[k,n,o,v]=f,d=o==='*'?v-1:v,inv=k!=='s'&&(n==='cd'||n==='eu'||n==='charge'||n==='fu'||n==='fz'||n==='vt');return inv?d<0:d>0};
 const rsOK=m=>!!(sta(m[3],m[4])||(snap&&snap.wv&&snap.wv[1]));
 (function(){const st=document.createElement('style');st.textContent=`
 .tr{margin-top:16px;border-top:1px solid var(--ln);padding-top:12px}
@@ -1095,8 +1095,8 @@ function treeHTML(m){const C=CL[m[2]],T=C&&C.tree;if(!T||!ME)return'';
  const cols=T.map((pair,i)=>{const need=(i+1)*5,done=ch[i]!==undefined,open=!done&&i===n&&lv>=need,st=done?'done':open?'open':'lock',
    lab=done?'DONE':open?'CHOOSE ONE':lv>=need?'PICK PREVIOUS FIRST':(need-lv)+' LEVEL'+(need-lv>1?'S':'')+' TO GO';
   return `<div class="tc ${st}${i>0&&ch[i-1]!==undefined?' lf':''}${done?' rt':''}"><div class="tn"><span>LV ${need}</span></div><div class="ts">${lab}</div><div class="tcs">${card(pair[0],i,0,st)}${card(pair[1],i,1,st)}</div></div>`}).join('');
- return `<div class="tr" style="--ac:${ac}"><div class="tr-h"><b>SKILL TREE</b><span class="tr-p">${T.map((_,i)=>`<i class="${ch[i]!==undefined?'on':''}"></i>`).join('')}<span class="mu">${n}/${T.length} CHOSEN</span></span>${btn(`RESPEC (${cost} SCRAP)`,"sd({t:'rpk'})",!n||m[13]<cost||!can)}</div><div class="tr-sub">${nxt?(lv>=nxt?'<span style="color:var(--or)">A choice is available: pick one upgrade.</span>':'Next choice at LV '+nxt+' (you are LV '+lv+').'):'All choices made.'} One of two upgrades every 5 levels, each with a small trade-off. Respec at the Forge, the Vendor or during a wave break.</div><div class="tg">${cols}</div></div>`}
-const _panelHTML=panelHTML;panelHTML=function(m){return _panelHTML(m)+treeHTML(m)};
+ return `<div class="tr" style="--ac:${ac}"><div class="tr-h"><b>SKILL TREE</b><span class="tr-p">${T.map((_,i)=>`<i class="${ch[i]!==undefined?'on':''}"></i>`).join('')}<span class="mu">${n}/${T.length} CHOSEN</span></span>${btn(`RESPEC (${cost} SCRAP)`,"sd({t:'rpk'})",!cost||m[13]<cost||!can)}</div><div class="tr-sub">${nxt?(lv>=nxt?'<span style="color:var(--or)">A choice is available: pick one upgrade.</span>':'Next choice at LV '+nxt+' (you are LV '+lv+').'):'All choices made.'} One of two upgrades every 5 levels, each with a small trade-off. Respec at the Forge, the Vendor or during a wave break.</div><div class="tg">${cols}</div></div>`}
+const _panelHTML=panelHTML;panelHTML=function(m){return _panelHTML(m)+buildHTML(m)+treeHTML(m)};
 // indicador en pantalla: 5 casillas (niveles 5/10/15/20/25) con la mejora elegida, la que toca elegir (parpadea) o bloqueada
 (function(){
  const st=document.createElement('style');
@@ -1114,7 +1114,7 @@ const _panelHTML=panelHTML;panelHTML=function(m){return _panelHTML(m)+treeHTML(m
   const ch=ME.pk||[],lv=m[10],col=CC[m[2]]||'#f59e0b';
   const h=T.map((pair,i)=>{const need=(i+1)*5,done=ch[i]!==undefined,open=!done&&i===ch.length&&lv>=need;
    return done?`<div class="skc dn" style="border-left-color:${col}"><b>L${need}</b>${esc(pair[ch[i]].n)}</div>`:open?`<div class="skc op"><b>L${need}</b>CHOOSE [${esc(KD('matrix'))}]</div>`:`<div class="skc"><b>L${need}</b>locked</div>`}).join('');
-  if(h!==last){last=h;el.innerHTML=h}
+  const hh=h+bChips(m);if(hh!==last){last=hh;el.innerHTML=hh}
   el.classList.remove('hide')};
 })();
 </script>
@@ -1242,13 +1242,14 @@ const _panelHTML=panelHTML;panelHTML=function(m){return _panelHTML(m)+treeHTML(m
   ${cd('#38bdf8','CIRC','Circuits. You start with 2. Bosses give +2 (mini-bosses and elites in Waves give +1). Each overclock costs 1 CIRC plus scrap.')}
   ${cd('#4ade80','XP &amp; LEVEL','Kills give XP. Every level gives +1 SP.')}
   ${cd('#38bdf8','SP','Spend it in the Neural Matrix, max 10 per node: VIT +18 HP, OVC +6% damage, VLT crit, max EU and cooldowns, PLT defense.')}
-  ${cd('#a855f7','SKILL CHOICES','At levels 5, 10, 15, 20 and 25 you pick 1 of 2 upgrades in the Matrix. Respec at the Forge, the Vendor or during a wave break (costs scrap).')}
+  ${cd('#a855f7','SKILL CHOICES','At levels 5, 10, 15, 20 and 25 you pick 1 of 2 upgrades in the Matrix. Respec at the Forge, the Vendor or during a wave break (costs scrap). Also pick a Core at LV 3 and a Mutation for Q at LV 12 and for R at LV 20.')}
   ${cd('#94a3b8','GEAR','Enemies drop gear. Equip it in the Loadout, overclock it at the Forge and buy or sell at the Vendor.')}</div>`;
   if(i===2)return `<div class="hl-g">
   ${cd('#f59e0b','TOWER','Climb 15 tiers, floor by floor. Defeat the boss to open the Stargate, then press <kbd>'+KD('use')+'</kbd> at the gate. The minimap and an on-screen arrow point to it.')}
   ${cd('#38bdf8','WAVES','Endless waves in a square arena. New tier every 3 waves, a mini-boss at 80% of the kills and a full boss every 5th wave. Upgrade at the Forge and Vendor during the break.')}
   ${cd('#4ade80','DIFFICULTY &amp; MODIFIERS','The host picks them in the lobby (difficulty in Waves, up to 5 modifiers). Harder settings and most modifiers raise your scrap and XP rewards.',1)}</div>`;
   return `<div class="hl-g">
+  ${cd('#fb923c','COMBOS','Burning + slowed enemies take 30% more damage (THERMAL SHOCK). Stunned enemies take 15% more from everyone (EXPOSED). Mix classes to chain them.')}
   ${cd('#38bdf8','SAFE ZONE','Enemies never spawn there: the dashed circle in Waves, the Forge area in Tower.')}
   ${cd('#f59e0b','HIDDEN TRAPS','Field Generators scatter traps all over the map. You only see them up close. A trap roots you for 1.5s and then slows you, so kill them early.')}
   ${cd('#94a3b8','WALLS','Enemies can pass through the inner blocks, but the outer wall stops them.')}
@@ -1265,5 +1266,31 @@ const _panelHTML=panelHTML;panelHTML=function(m){return _panelHTML(m)+treeHTML(m
  // el boton "? HELP" solo se ve fuera de la partida; el minimapa se oculta al salir
  setInterval(()=>{$('#hlpt').classList.toggle('hide',!!inGame);if(!inGame)mmEl.classList.add('hide')},300);
 })();
+</script>
+<style>
+.bg{display:grid;gap:10px;margin-top:8px}.bs{margin-top:10px}.bm{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.bg{grid-template-columns:1fr!important}.bm{grid-template-columns:1fr}}
+</style>
+<script>
+// ===== v13: build profundo = Nucleo pasivo (LV3) + Mutaciones de Q (LV12) y R (LV20), combos entre clases =====
+Object.assign(TFL,{lch:'heal per enemy hit',eur:'EU per enemy hit',cdq:'other skill cooldown refund per hit',shd:'shield per enemy hit',fz:'freeze time',fu:'fuse time',vt:'vent timer',sm:'shatter power',dist:'cast distance',zt:'field time',pull:'pull'});
+TFR.add('lch');['cdq','fz','fu','vt','zt'].forEach(x=>TSEC.add(x));
+const _fxT13=fxTxt;fxTxt=function(f){const[k,n,o,v]=f,pre=k.toUpperCase()+' ';if(n==='pull')return pre+'pulls enemies in';if(n==='dist'&&v===0)return pre+'centered on you';return _fxT13(f)};
+function bpend(lv){if(!ME||!GEAR||!GEAR.MUT_LV)return false;const mu=ME.mu||[];return(!ME.core&&lv>=GEAR.CORE_LV)||(mu[0]==null&&lv>=GEAR.MUT_LV[0])||(mu[1]==null&&lv>=GEAR.MUT_LV[1])}
+function bcard(o,st,foot,tag){return `<div class="tcd${st==='on'?' on':''}${st==='off'?' off':''}"><div class="tg2">${tag||''}</div><h4>${esc(o.n)}${st==='on'?'<span class="bd g">ACTIVE</span>':''}</h4><div class="mu" style="font-size:11px;line-height:1.5">${esc(o.d)}</div>${o.fx?`<div class="fxs">${o.fx.map(f=>`<div class="fx ${fxGood(f)?'g':'b'}">${esc(fxTxt(f))}</div>`).join('')}</div>`:''}<div class="tf">${foot}</div></div>`}
+function buildHTML(m){const C=CL[m[2]];if(!C||!C.mut||!ME||!GEAR||!GEAR.CORES)return'';
+ const lv=m[10],ac=CC[m[2]]||'#f59e0b',mu=ME.mu||[],core=ME.core,CLV=GEAR.CORE_LV,ML=GEAR.MUT_LV,tagc='<span style="color:#a855f7;border-color:#a855f7">CORE</span>';
+ const foot=(s,pick,need)=>s==='open'?btn('SELECT',pick):s==='on'?'<span style="color:#4ade80">CHOSEN</span>':s==='off'?'<span class="mu">NOT TAKEN</span>':'<span class="mu">UNLOCKS AT LV '+need+'</span>';
+ const cores=GEAR.CORES.map(c=>{const on=core===c[0],s=core?(on?'on':'off'):lv>=CLV?'open':'lock';return bcard({n:c[1],d:c[2]},s,foot(s,`sd({t:'core',v:'${c[0]}'})`,CLV),tagc)}).join('');
+ const mc=(i,key,col)=>C.mut[i].map((o,j)=>{const chosen=mu[i]!=null,on=mu[i]===j,s=chosen?(on?'on':'off'):lv>=ML[i]?'open':'lock';return bcard(o,s,foot(s,`sd({t:'${i?'mr':'mq'}',v:${j}})`,ML[i]),`<span style="color:${col};border-color:${col}">${key} MUTATION</span>`)}).join('');
+ const sec=(t,sub,body,cols)=>`<div class="bs"><div class="tr-h"><b style="font-size:13px">${t}</b><span class="mu" style="font-size:11px">${sub}</span></div><div class="bg" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${body}</div></div>`;
+ return `<div class="tr" style="--ac:${ac}"><div class="tr-h"><b>BUILD</b><span class="tr-sub" style="margin:0">One Core (LV ${CLV}), one Mutation for Q (LV ${ML[0]}) and one for R (LV ${ML[1]}). They change how your skills play, not just their numbers.</span></div>`
+  +sec('CORE','A passive that reshapes your whole playstyle.',cores,3)
+  +`<div class="bm">`+sec('Q MUTATION: '+esc(C.q.n),'',mc(0,'Q','#38bdf8'),2)+sec('R MUTATION: '+esc(C.r.n),'',mc(1,'R','#f59e0b'),2)+`</div></div>`}
+// chips en pantalla (junto a las del arbol): solo se muestran las elecciones hechas o pendientes
+function bChips(m){const C=CL[m[2]];if(!C||!C.mut||!ME||!GEAR||!GEAR.CORES)return'';const lv=m[10],mu=ME.mu||[],cr=GEAR.CORES.find(x=>x[0]===ME.core);let h='';
+ if(cr)h+=`<div class="skc dn" style="border-left-color:#a855f7"><b>CORE</b>${esc(cr[1].replace(' Core',''))}</div>`;else if(lv>=GEAR.CORE_LV)h+=`<div class="skc op"><b>CORE</b>CHOOSE [${esc(KD('matrix'))}]</div>`;
+ [['Q',0],['R',1]].forEach(([k,i])=>{const o=C.mut[i][mu[i]];if(o)h+=`<div class="skc dn" style="border-left-color:${k==='Q'?'#38bdf8':'#f59e0b'}"><b>${k}</b>${esc(o.n)}</div>`;else if(lv>=GEAR.MUT_LV[i])h+=`<div class="skc op"><b>${k}</b>MUTATE [${esc(KD('matrix'))}]</div>`});
+ return h}
 </script>
 </body></html>

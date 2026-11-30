@@ -87,20 +87,20 @@ function onMsg(L,p,m){
  else if(m.t==='start'&&L.host===p.id&&L.state==='lobby'){const w=[...L.players.values()].filter(q=>q.id!==L.host&&!q.ready).length;if(w)send(p,{t:'toast',text:`Waiting for ${w} player${w>1?'s':''} to be ready.`});else startRun(L)}
  else if(m.t==='adm')admin(L,p,m);
  else if(m.t==='in'&&L.state==='active'){const a=+m.a;p.in={u:!!m.u,d:!!m.d,l:!!m.l,r:!!m.r,f:!!m.f,a:Number.isFinite(a)?a:0}}
- else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='rpk')respec(L,p);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
+ else if(L.state==='active'&&p.alive){if(m.t==='q'||m.t==='r')cast(L,p,m.t);else if(m.t==='use')use(L,p);else if(m.t==='sp')spend(p,m.v);else if(m.t==='pk')pickSkill(p,m.v);else if(m.t==='mq'||m.t==='mr')pickMut(p,m.t==='mq'?0:1,m.v);else if(m.t==='core')pickCore(p,m.v);else if(m.t==='rpk')respec(L,p);else if(m.t==='eq')eqp(L,p,m.v);else if(m.t==='oc')oc(L,p,m.v);else if(m.t==='sell')sell(p,m.v);else if(m.t==='sellall')sellAll(p);else if(m.t==='buy')buy(L,p,m.v);else if(m.t==='rr')reroll(L,p);else if(m.t==='skip')skipW(L,p)}
 }
 
 // ---- Reglas del juego ----
 const CL={
  vanguard:{name:'Steam Vanguard',role:'Frontline Tank / Melee',hp:170,spd:195,dmg:16,rate:.38,kind:'melee',range:72,
   q:{n:'Steam Slam',d:'Wide cleave that shoves enemies back and leaves a scalding steam cloud that burns and slows.',cd:6,eu:25,r:115,m:2.2,kb:80,x:'steam'},
-  r:{n:'Overpressure',d:'Taunts enemies and wraps you in a shield. After 5s the boiler vents: a stunning blast that grows with the shield you have left.',cd:16,eu:40,r:240,sh:90,me:1,taunt:1,col:'#d97706',x:'vent'}},
+  r:{n:'Overpressure',d:'Taunts enemies and wraps you in a shield. After 5s the boiler vents: a stunning blast that grows with the shield you have left.',cd:16,eu:40,r:240,sh:90,me:1,taunt:1,vt:5,col:'#d97706',x:'vent'}},
  technomancer:{name:'Arc Technomancer',role:'Ranged High-Voltage DPS',hp:100,spd:200,dmg:9.5,rate:.2,kind:'bolt',pspd:520,
   q:{n:'Chain Voltage',d:'Lightning jumps between up to 5 enemies and short-circuits each link (stun).',cd:5,eu:30,chain:5,m:1.8,stun:.45},
   r:{n:'Storm Coil',d:'Charges up and discharges 3 growing pulses around you. The last one is huge and stuns.',cd:14,eu:45,r:170,m:1,col:'#a855f7',follow:1,waves:[[0,.55,.5,0,0],[.5,.8,.8,0,30],[1,1.15,2.1,.9,90]]}},
  machinist:{name:'Cryo Machinist',role:'Turrets & Crowd Control',hp:120,spd:190,dmg:9,rate:.35,kind:'bolt',pspd:480,sl:1.5,
-  q:{n:'Cryo Turret',d:'Deploys a turret (max 2) that shoots and slows. When it expires it shatters in a freezing burst.',cd:9,eu:35,turret:1,maxT:2,m:.9},
-  r:{n:'Absolute Zero',d:'Leaves a frost field for 5s that slows hard and flash-freezes anyone who lingers for 1.5s.',cd:16,eu:40,r:210,m:1,slow:4,col:'#7dd3fc',x:'frost'}},
+  q:{n:'Cryo Turret',d:'Deploys a turret (max 2) that shoots and slows. When it expires it shatters in a freezing burst.',cd:9,eu:35,turret:1,maxT:2,sm:1,m:.9},
+  r:{n:'Absolute Zero',d:'Leaves a frost field for 5s that slows hard and flash-freezes anyone who lingers for 1.5s.',cd:16,eu:40,r:210,m:1,slow:4,fz:1.5,col:'#7dd3fc',x:'frost'}},
  medic:{name:'Bio-Circuit Medic',role:'Squad Support & Overclock',hp:105,spd:205,dmg:7,rate:.3,kind:'bolt',pspd:500,
   q:{n:'Repair Pulse',d:'Heals nearby allies and leaves a nanite cloud that keeps healing for 4s.',cd:7,eu:30,r:230,heal:.28,col:'#4ade80',x:'nanite'},
   r:{n:'Overclock',d:'Allies deal more damage and move faster. The surge stuns nearby enemies and defibrillates one fallen ally.',cd:18,eu:45,r:300,buff:6,bf:1.3,col:'#facc15',stun:.6,x:'defib'}},
@@ -117,7 +117,7 @@ const CL={
   q:{n:'Piercing Shot',d:'Beam that pierces everything in line; each enemy hit takes 20% more. Hit 3 or more to refund 2s of cooldown.',cd:6,eu:30,line:700,m:3,ramp:.2,kb:40},
   r:{n:'Rail Lance',d:'Locks on for 0.8s, then fires a devastating lance that stuns and punches enemies back.',cd:18,eu:50,line:1100,m:6,charge:.8,stun:1.2,kb:90}},
  sapper:{name:'Demolition Sapper',role:'Explosives / Zone Burst',hp:115,spd:190,dmg:9,rate:.55,kind:'spread',pspd:380,
-  q:{n:'Remote Charge',d:'Plants a charge ahead of you. After 1s it detonates, knocking enemies back and stunning them briefly.',cd:7,eu:30,r:110,m:3,kb:70,stun:.4,dist:170,x:'charge',col:'#fb923c'},
+  q:{n:'Remote Charge',d:'Plants a charge ahead of you. After 1s it detonates, knocking enemies back and stunning them briefly.',cd:7,eu:30,r:110,m:3,kb:70,stun:.4,dist:170,fu:1,x:'charge',col:'#fb923c'},
   r:{n:'Carpet Bomb',d:'A line of blasts marches forward in the direction you aim, stunning whatever it catches.',cd:15,eu:45,r:90,m:1.3,kb:30,stun:.3,n5:5,x:'carpet',col:'#facc15'}},
  warden:{name:'Aegis Warden',role:'Ally Shields / Crowd Control',hp:155,spd:185,dmg:11,rate:.38,kind:'melee',range:72,
   q:{n:'Aegis Pulse',d:'Shockwave that pushes enemies away and shields every ally nearby.',cd:7,eu:30,r:150,m:1.2,kb:90,sh:40,col:'#2dd4bf'},
@@ -213,10 +213,82 @@ const TREE={
   [tO('Light Boots',tS('mv','+',10),tS('hp','+',-10)),tO('Wind Guard',tS('df','+',4),tS('mv','+',-8))],
   [tO('Cyclone',tR('r','*',1.2),tR('m','*',1.2),tR('cd','*',1.15)),tO('Slipstream',tR('bf','+',.1),tR('buff','+',1),tR('eu','+',5))]]
 };
-for(const k in TREE)CL[k].tree=TREE[k]; // viaja al cliente dentro de CL (mensaje 'hi')
+// ---- Build profundo: Nucleos pasivos (nivel 3) + Mutaciones de habilidad (Q nivel 12, R nivel 20). Cambian COMO se juega la skill, no solo los numeros. ----
+// Campos nuevos que entienden las mutaciones: lch (cura % vida max por enemigo golpeado), eur (EU por enemigo), cdq (segundos de CD que se devuelven a la OTRA skill por enemigo),
+// shd (escudo por enemigo). Todos cuentan hasta 5 enemigos golpeados en el instante del cast. Tambien: vt (tiempo de ventilado), fz (tiempo de congelado), fu (mecha), sm (poder del estallido de torreta).
+const CORE_LV=3,MUT_LV=[12,20],mO=(n,d,...fx)=>({n,d,fx});
+const CORES=[['kin','Kinetic Core','+20% damage while moving, -15% while standing still.'],
+ ['exe','Predator Core','+30% damage to enemies under 35% HP, -10% to the rest.'],
+ ['sip','Siphon Core','Each kill restores 6 EU and 1.5% max HP. Max EU -20.'],
+ ['cap','Capacitor Core','Skills cost 30% less EU, but cooldowns are 15% longer.'],
+ ['lst','Last Stand Core','Under 40% HP: +25% damage and +20% speed. Max HP -10%.'],
+ ['res','Resonance Core','Each skill cast gives +12% damage for 6s (stacks to 3). Weapon fire rate -10%.']];
+const MUT={
+ vanguard:[
+  [mO('Vacuum Slam','Pulls enemies in instead of knocking them back.',tQ('kb','*',0),tQ('pull','+',1),tQ('m','*',.9)),
+   mO('Cauterize','Each enemy hit heals you 2.5% max HP (up to 5).',tQ('lch','+',.025),tQ('cd','*',1.15))],
+  [mO('Hair Trigger','The boiler vents after 2s instead of 5s, with a smaller shield.',tR('vt','*',.4),tR('sh','*',.7)),
+   mO('Concussive Hull','The first blast also stuns, but the shield is weaker.',tR('stun','+',.7),tR('sh','*',.75))]],
+ technomancer:[
+  [mO('Capacitor Dump','Each link you hit refunds 6 EU (up to 5).',tQ('eur','+',6),tQ('cd','*',1.1)),
+   mO('Wide Arc','The lightning jumps to 3 more enemies but hits softer.',tQ('chain','+',3),tQ('m','*',.7))],
+  [mO('Static Field','The pulses slow everything they touch, but hit softer.',tR('slow','+',2),tR('m','*',.85)),
+   mO('Feedback Loop','Each enemy hit by the first pulse refunds 0.7s of Chain Voltage cooldown (up to 5).',tR('cdq','+',.7),tR('cd','*',1.1))]],
+ machinist:[
+  [mO('Cryo Bomb','Turrets live half as long but shatter for double damage, and recharge faster.',tQ('sm','+',1),tQ('tl','*',.55),tQ('cd','*',.8)),
+   mO('Sentry Network','Up to 4 turrets at once, each one weaker.',tQ('maxT','+',2),tQ('m','*',.65),tQ('cd','*',1.1))],
+  [mO('Flash Freeze','Enemies freeze after 0.6s instead of 1.5s, in a smaller field.',tR('fz','+',-.9),tR('r','*',.75)),
+   mO('Permafrost','A bigger, longer-lasting field with a long cooldown.',tR('zl','*',1.6),tR('r','*',1.2),tR('cd','*',1.25))]],
+ medic:[
+  [mO('Nano Shield','The pulse also shields allies (and you) for 30, but heals less.',tQ('sh','+',30),tQ('heal','*',.7)),
+   mO('Corrosive Pulse','The pulse also damages enemies in range, but heals less.',tQ('m','+',1.5),tQ('heal','*',.75))],
+  [mO('Adrenaline Surge','Much stronger buff, but it lasts less.',tR('bf','+',.25),tR('buff','*',.65)),
+   mO('Emergency Protocol','The surge also heals allies in range for 25% max HP.',tR('heal','+',.25),tR('cd','*',1.1))]],
+ pyromancer:[
+  [mO('Smoldering Smoke','Burning enemies are also slowed (feeds Thermal Shock), but the burst is weaker.',tQ('slow','+',1.5),tQ('m','*',.85)),
+   mO('Fuel Drain','Each enemy ignited refunds 4 EU (up to 5).',tQ('eur','+',4),tQ('cd','*',1.1))],
+  [mO('Chain Combustion','Runaway lasts 4s longer, in a smaller area.',tR('pyt','+',4),tR('r','*',.85)),
+   mO('Heat Exchange','Each enemy hit by the first wave heals you 2% max HP and refunds 3 EU.',tR('lch','+',.02),tR('eur','+',3),tR('cd','*',1.1))]],
+ striker:[
+  [mO('Short Hop','A short, fast blink that recharges quickly.',tQ('blink','*',.6),tQ('cd','*',.65),tQ('m','*',.9)),
+   mO('Bloodrush','Each enemy slashed heals you 3% max HP (up to 5), but costs more EU.',tQ('lch','+',.03),tQ('eu','+',10))],
+  [mO('Overdrive','Stronger boost, but it fades faster.',tR('bf','+',.3),tR('buff','*',.7)),
+   mO('Killing Spree','Longer, weaker boost. Each enemy hit refunds 4 EU.',tR('buff','+',3),tR('bf','+',-.4),tR('eur','+',4))]],
+ juggernaut:[
+  [mO('Dense Core','A smaller singularity that hits much harder.',tQ('r','*',.75),tQ('m','*',1.7),tQ('cd','*',1.1)),
+   mO('Magnetic Shield','Each enemy caught grants you a 12 shield (up to 5).',tQ('shd','+',12),tQ('cd','*',1.1))],
+  [mO('Fault Line','A much wider quake that hits softer.',tR('r','*',1.4),tR('m','*',.8)),
+   mO('Tremor Shield','Each enemy hit by the first wave grants a 10 shield, and the slow is longer.',tR('shd','+',10),tR('slow','+',1.5),tR('cd','*',1.1))]],
+ marksman:[
+  [mO('Suppressor','Each enemy hit refunds 4 EU. Fires faster but weaker.',tQ('eur','+',4),tQ('cd','*',.85),tQ('m','*',.85)),
+   mO('Shock Slug','The shot stuns instead of knocking back.',tQ('stun','+',.6),tQ('kb','*',0),tQ('m','*',.85))],
+  [mO('Quick Draw','Locks on much faster but hits softer.',tR('charge','+',-.45),tR('m','*',.7),tR('cd','*',.8)),
+   mO('Siege Lance','Longer lock-on and range for a massive hit.',tR('charge','+',.6),tR('m','*',1.5),tR('line','+',300),tR('cd','*',1.1))]],
+ sapper:[
+  [mO('Short Fuse','Detonates after 0.35s but hits softer.',tQ('fu','+',-.65),tQ('m','*',.85),tQ('cd','*',.8)),
+   mO('Cluster Mine','A wider charge that also slows.',tQ('r','*',1.35),tQ('m','*',.8),tQ('slow','+',1.5))],
+  [mO('Napalm Carpet','Blasts set enemies on fire, but one blast fewer.',tR('burn','+',4),tR('n5','+',-1),tR('m','*',1.1)),
+   mO('Wide Front','Only 3 blasts, but each one is much bigger and harder.',tR('r','*',1.4),tR('n5','+',-2),tR('m','*',1.4))]],
+ warden:[
+  [mO('Magnet Pulse','Pulls enemies in instead of pushing them away.',tQ('kb','*',0),tQ('pull','+',1),tQ('sh','*',1.3)),
+   mO('Shockwave','Hits harder and stuns, but shields less.',tQ('m','*',1.8),tQ('stun','+',.5),tQ('sh','*',.6))],
+  [mO('Rally','Also heals allies in range for 20% max HP, with a smaller shield.',tR('heal','+',.2),tR('sh','*',.75)),
+   mO('Thorns Aura','The fortress also deals heavy damage to enemies in range.',tR('m','*',4),tR('cd','*',1.1))]],
+ toxicologist:[
+  [mO('Point Blank','The cloud is centered on you and much wider.',tQ('dist','*',0),tQ('r','*',1.4),tQ('cd','*',.85)),
+   mO('Toxic Siphon','Each enemy in the cloud heals you 2% max HP and refunds 3 EU (up to 5).',tQ('lch','+',.02),tQ('eur','+',3),tQ('m','*',.9))],
+  [mO('Lingering Fallout','The radiation field lasts much longer but the blast is weaker.',tR('zt','*',1.6),tR('m','*',.7)),
+   mO('Critical Mass','A big, heavy blast in a smaller field that fades fast.',tR('m','*',1.7),tR('r','*',.8),tR('zt','*',.6))]],
+ dancer:[
+  [mO('Rhythm','Each enemy hit refunds 0.8s of Whirlwind cooldown (up to 5).',tQ('cdq','+',.8),tQ('cd','*',1.1)),
+   mO('Tornado Landing','The landing pulls enemies in and is wider.',tQ('pull','+',1),tQ('kb','*',0),tQ('r','*',1.2),tQ('eu','+',5))],
+  [mO('Eye of the Storm','Grants you a 70 shield, but the whirl is shorter.',tR('sh','+',70),tR('buff','*',.8)),
+   mO('Razor Wind','Faster and harder, but shorter.',tR('bf','+',.2),tR('m','*',1.25),tR('buff','+',-1),tR('cd','*',1.1))]]
+};
+for(const k in TREE){CL[k].tree=TREE[k];CL[k].mut=MUT[k]} // viajan al cliente dentro de CL (mensaje 'hi')
 const TA=[['Boiler Plate',6,25,0],['Hazmat Containment Suit',5,20,8],['Exo Frame',3,10,14],['Insulated Rubber Coat',8,15,-4]]; // def,hp,spd%
 const TM=[['Vacuum Tube Capacitor',6,2,2,0],['Diode Array',3,4,0,0],['Resistor Network',0,0,3,4]]; // dmg%,crit%,EU/s,def
-const PB={w:50,a:45,m:56},TP={w:TW,a:TA,m:TM},GEAR={MAT};
+const PB={w:50,a:45,m:56},TP={w:TW,a:TA,m:TM},GEAR={MAT,CORES,CORE_LV,MUT_LV};
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
 // Comida (drop al matar). f: 0=Small 30%, 1=Medium 67%, 2=Buffet 100%, 3=Cosmic Meatballs 100% + energia llena (de la vida maxima)
 const FOOD=[['Small',.30,'#86efac'],['Medium',.67,'#4ade80'],['Buffet',1,'#facc15'],['Cosmic Meatballs',1,'#c084fc',1]],FOOD_P=.05,FOOD_LOW=.094;
@@ -240,18 +312,22 @@ function ser(it){if(!it)return null;const T=TP[it.k][it.n],s=sc_(it),r=Math.roun
  else if(it.k==='a'){ln=`DEF ${r(T[1]*s)} | HP +${r(T[2]*s)} | SPD ${T[3]>=0?'+':''}${T[3]}`;nx='+6% DEF / HP';sx={df:r(T[1]*s),hp:r(T[2]*s),sp:T[3]}}
  else{ln=`DMG +${r(T[1]*s)}% | CRIT +${r(T[2]*s)}% | EU/s +${r(T[3]*s)}${T[4]?' | DEF +'+r(T[4]*s):''}`;nx='+6% to all stats';sx={dm:r(T[1]*s),cr:r(T[2]*s),eu:r(T[3]*s),df:r(T[4]*s)}}
  return{i:it.i,k:it.k,t:it.t,oc:it.oc,nm:nm(it),ln,nx,sx,sp:isp(it),ic:it.k==='w'?T[6]:it.k==='a'?'🦺':'🔌',pr:price(it),sv:Math.floor(price(it)*.5),oc$:ocCost(it)}}
-const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*(CL[p.cls].dg||.06))*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1)*(p.mf?(p.mf.glass?1.5:1)*(p.mf.bers?1+(1-Math.max(0,p.hp)/(p.mhp||1))*.8:1):1);
+const dmgOf=p=>CL[p.cls].dmg*(p.eqw?sc_(p.eqw):1)*(1+(p.lvl-1)*(CL[p.cls].dg||.06))*(p.S?p.S.dm:1)*(p.ov>0?p.of:1)*(p.cb>0?COSMIC_DMG:1)*(p.mf?(p.mf.glass?1.5:1)*(p.mf.bers?1+(1-Math.max(0,p.hp)/(p.mhp||1))*.8:1):1)*(p.core?coreDm(p):1);
+// Nucleos pasivos que tocan el dano (los de EU, vida, velocidad y cooldown estan en refresh / tick / cast / kill / hitE)
+function coreDm(p){if(p.core==='kin')return p.mvg?1.2:.85;if(p.core==='lst')return p.hp<p.mhp*.4?1.25:1;if(p.core==='res')return p.rsT>0?1+.12*p.rs:1;return 1}
 function refresh(p){const o=p.mhp||0,N=p.nr,w=p.eqw,a=p.eqa,m=p.eqm,S={df:N.plt*3,hp:N.vit*18,sp:1,eu:0,dm:1+N.ovc*.06,cr:(CL[p.cls].crit||0)*100+N.vlt*2.5,meu:100+N.vlt*10,cdr:N.vlt*.035,mv:N.plt*6,rg:N.vit*.45};
  if(a){const T=TA[a.n],s=sc_(a);S.df+=T[1]*s;S.hp+=T[2]*s;S.sp+=T[3]/100}
  if(m){const T=TM[m.n],s=sc_(m);S.dm+=T[1]*s/100;S.cr+=T[2]*s;S.eu+=T[3]*s;S.df+=T[4]*s}
  if(w)S.cr+=TW[w.n][4]+w.oc*.8;
  (p.pk||[]).forEach((c,i)=>{const o=CL[p.cls].tree[i]&&CL[p.cls].tree[i][c];if(o)for(const f of o.fx)if(f[0]==='s')S[f[1]]+=f[3]});
- p.S=S;p.mhp=Math.round((CL[p.cls].hp+S.hp)*(1+(p.lvl-1)*(CL[p.cls].hg||.08)));p.hp=Math.min(p.mhp,(p.hp||0)+p.mhp-o);S.dmg=Math.round(dmgOf(p)*TW[w.n][2]*(CL[p.cls].wm||1))}
-const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr,pk:p.pk||[],rc:respecCost(p),qa:aOf(p,'q'),ra:aOf(p,'r')});
+ (p.mu||[]).forEach((c,i)=>{const o=CL[p.cls].mut&&CL[p.cls].mut[i]&&CL[p.cls].mut[i][c];if(o)for(const f of o.fx)if(f[0]==='s')S[f[1]]+=f[3]});
+ if(p.core==='sip')S.meu-=20;
+ p.S=S;p.mhp=Math.round((CL[p.cls].hp+S.hp)*(1+(p.lvl-1)*(CL[p.cls].hg||.08))*(p.core==='lst'?.9:1));p.hp=Math.min(p.mhp,(p.hp||0)+p.mhp-o);S.dmg=Math.round(dmgOf(p)*TW[w.n][2]*(CL[p.cls].wm||1))}
+const sync=p=>send(p,{t:'me',cap:p.cap,inv:p.inv.map(ser),eq:{w:ser(p.eqw),a:ser(p.eqa),m:ser(p.eqm)},shop:p.shop.map(ser),st:{dmg:p.S.dmg,df:Math.round(p.S.df),cr:Math.round(p.S.cr),hp:p.mhp,eu:p.S.meu,spd:Math.round((CL[p.cls].spd+p.S.mv)*p.S.sp)},nr:p.nr,pk:p.pk||[],core:p.core||null,mu:p.mu||[null,null],rc:respecCost(p),qa:aOf(p,'q'),ra:aOf(p,'r')});
 function startRun(L){
  L.floor=1;L.state='active';L.t=0;L.hk=[];L.bossK=0;
  L.mods=(L.mods||[]).filter(i=>okM(L,MID.get(i)));L.mf={};for(const i of L.mods)L.mf[i]=1;L.mrw=Math.max(.5,Math.min(4,L.mods.reduce((a,i)=>a*MID.get(i)[3],1)));L.mst=3;
- for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,cb:0,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},pk:[],ql:1,rl:1,inv:[],cap:L.mf.cramp?8:CAP0,mf:L.mf,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
+ for(const p of L.players.values()){Object.assign(p,{lvl:1,xp:0,scrap:0,kills:0,dd:0,tk:0,mhp:0,hp:0,eu:100,alive:true,cd:0,qcd:0,rcd:0,fr:0,pyT:0,sh:0,shT:0,ov:0,of:1,cb:0,pts:2,sp:0,nr:{vit:0,ovc:0,vlt:0,plt:0},pk:[],mu:[null,null],core:null,rs:0,rsT:0,hc:0,ql:1,rl:1,inv:[],cap:L.mf.cramp?8:CAP0,mf:L.mf,eqw:mk('w',START[p.cls]??0,0),eqa:mk('a',0,0),eqm:null,shop:[],in:{}});refresh(p)}
 
  if(L.mode==='waves')startWaves(L);else genFloor(L);
  if(L.mods.length)bc(L,{t:'toast',text:'MODIFIERS: '+L.mods.map(i=>MID.get(i)[1]).join(', ')});
@@ -601,10 +677,18 @@ function fusionTick(L,e,t,bd,a,alive){
  if(e.cd<=0){e.cd=ph?1.5:2.4;for(let k=-ph;k<=ph;k++)eshot(L,e,a+k*.2,e.dmg*.9,320)}
  if(F.zc){F.zr=Math.max(200,F.zr-16*DT);F.zs+=DT;F.zt-=DT;if(F.zt<=0){F.zt=.5;F.zk=(F.zk||0)+1;const pc=.05+Math.min(.03,F.zs*.001);for(const p of alive)if(p.alive&&!p.dc&&Math.hypot(p.x-e.x,p.y-e.y)>F.zr){hurtPct(L,p,pc);if(F.zk%2===0)fxT(L,p.x,p.y-24,'RADIATION -'+Math.round(pc*200)+'%/s','#f472b6')}}}
  if(bd<e.r+16&&e.cc<=0){hurtP(L,t,e.dmg*.6);e.cc=.7}}
-function hitE(L,e,d,p){if(e.dead)return;if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);else if(e.bk==='p'&&e.ex>0)d*=1.5;if(e.ty==='b')d=Math.min(d,e.mhp*BOSS_HIT_CAP);else if(e.ty==='m'||e.el)d=Math.min(d,e.mhp*MINI_HIT_CAP);if(p){p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));if(p.mf&&p.mf.vamp&&p.alive)p.hp=Math.min(p.mhp,p.hp+Math.min(d,Math.max(0,e.hp))*.04)}e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
+// Combos entre clases: quemado + ralentizado = THERMAL SHOCK (+30%); aturdido = EXPOSED (+15% de todos). Nucleo Predator: +30% a enemigos bajo 35% de vida, -10% al resto.
+function synergy(L,e,d,p){let m=1,tag=null;
+ if(e.bu>0&&e.sl>0){m*=1.3;tag='THERMAL SHOCK'}
+ if(e.st>0){m*=1.15;if(!tag)tag='EXPOSED'}
+ if(p&&p.core==='exe')m*=e.hp<e.mhp*.35?1.3:.9;
+ if(tag&&!(e.syT>L.t)){e.syT=L.t+45;fxT(L,e.x,e.y-e.r-14,tag,tag==='EXPOSED'?'#fde047':'#fb923c')}
+ return d*m}
+function hitE(L,e,d,p){if(e.dead)return;d=synergy(L,e,d,p);if(e.bk==='u')d=turbDmg(L,e,d);else if(e.bk==='a')d=asmDmg(L,e,d);else if(e.bk==='p'&&e.ex>0)d*=1.5;if(e.ty==='b')d=Math.min(d,e.mhp*BOSS_HIT_CAP);else if(e.ty==='m'||e.el)d=Math.min(d,e.mhp*MINI_HIT_CAP);if(p){p.hc=(p.hc|0)+1;p.dd=(p.dd||0)+Math.min(d,Math.max(0,e.hp));if(p.mf&&p.mf.vamp&&p.alive)p.hp=Math.min(p.mhp,p.hp+Math.min(d,Math.max(0,e.hp))*.04)}e.hp-=d;L.fx.push(['d',Math.round(e.x),Math.round(e.y-e.r),Math.round(d)]);if(e.hp<=0){e.dead=1;if(e.bu>0&&p&&p.pyT>0){const ex=e.x,ey=e.y;later(L,.05,()=>blast(L,p,{col:'#f97316'},ex,ey,68,dmgOf(p)*1.2,{burn:3}))}kill(L,e,p)}}
 function openSpot(L,x,y){if(!blk(L,x,y,10))return{x,y};for(let r=20;r<=140;r+=20)for(let k=0;k<8;k++){const a=k*Math.PI/4,nx=x+Math.cos(a)*r,ny=y+Math.sin(a)*r;if(!blk(L,nx,ny,10))return{x:nx,y:ny}}const al=[...L.players.values()].find(q=>q.alive);return al?{x:al.x,y:al.y}:{x,y}}
 function kill(L,e,p){
  if(e.mi){if(p)p.kills++;return}
+ if(p&&p.core==='sip'&&p.alive){p.eu=Math.min(p.S.meu,p.eu+6);p.hp=Math.min(p.mhp,p.hp+p.mhp*.015)}
  if(L.mf&&L.mf.volatile&&e.ty!=='b'){L.fx.push(['r',Math.round(e.x),Math.round(e.y),80,'#f97316']);for(const q of L.players.values())if(q.alive&&near(q,e,80))hurtP(L,q,e.dmg*.8)}
  const sp_=openSpot(L,e.x,e.y);if(e.ty==='b')L.hz=[];if(e.bk==='a')for(const o of L.en)if(o.mi===e.id)o.dead=1;
  const B=e.ty==='b',M=e.ty==='m'||!!e.el,sc=Math.ceil((3+L.ti*1.5)*(B?12:M?5:1)*dfO(L).rw);if(p)p.kills++;if(B)L.bossK=(L.bossK|0)+1;
@@ -612,13 +696,13 @@ function kill(L,e,p){
   for(let n=nh;n--;)(L.hk=L.hk||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:15,f:foodRoll(B||M)})}
  if(Math.random()<(B||M?SLOT_PE:SLOT_P))(L.ss=L.ss||[]).push({x:sp_.x+rnd(-18,18),y:sp_.y+rnd(-18,18),life:60});
  for(let n=B?2:1;n--;)if(B||M||Math.random()<.14*(L.mf&&L.mf.loot?2.5:1))L.dr.push({x:sp_.x+rnd(-14,14),y:sp_.y+rnd(-14,14),it:roll(L.ti),life:90});
- for(const q of L.players.values())if(q.alive){q.scrap+=sc;q.xp+=(B?60:M?25:8)*(1+L.ti*.15)*dfO(L).rw;while(q.xp>=q.lvl*40){q.xp-=q.lvl*40;q.lvl++;q.sp++;refresh(q);q.hp=Math.min(q.mhp,q.hp+q.mhp*.3);send(q,{t:'toast',text:`Level ${q.lvl}: +1 SP`+(q.lvl%PK_LV===0&&q.lvl<=PK_LV*PK_N?' + SKILL CHOICE':'')+` (press C: Neural Matrix)`});sync(q)}}
+ for(const q of L.players.values())if(q.alive){q.scrap+=sc;q.xp+=(B?60:M?25:8)*(1+L.ti*.15)*dfO(L).rw;while(q.xp>=q.lvl*40){q.xp-=q.lvl*40;q.lvl++;q.sp++;refresh(q);q.hp=Math.min(q.mhp,q.hp+q.mhp*.3);send(q,{t:'toast',text:`Level ${q.lvl}: +1 SP`+(q.lvl%PK_LV===0&&q.lvl<=PK_LV*PK_N?' + SKILL CHOICE':'')+(q.lvl===CORE_LV||q.lvl===MUT_LV[0]||q.lvl===MUT_LV[1]?' + BUILD CHOICE':'')+` (press C: Neural Matrix)`});sync(q)}}
  if((B||M)&&L.mode==='waves'){for(const q of L.players.values())if(q.alive)q.pts+=B?2:1;bc(L,{t:'toast',text:B?BN[e.bk||'p']+' down! +2 CIRC':'Elite down! +1 CIRC'})}
  else if(B){for(const q of L.players.values())if(q.alive)q.pts+=2;L.portal.on=true;bc(L,{t:'toast',text:BN[e.bk||'p']+' down. Stargate online: press E at the gate to ascend.'})}
 }
 function hurtP(L,p,d){if(!p.alive||p.dc)return;d*=1-Math.min(.75,p.S.df/(p.S.df+80));if(L.mf){if(L.mf.glass)d*=1.8;if(L.mf.tough)d*=.75}p.tk=(p.tk||0)+d;if(p.sh>0){const a=Math.min(p.sh,d);p.sh-=a;d-=a}p.hp-=d;if(p.hp<=0){p.hp=0;p.alive=false}}
 function fire(L,p,c,a){
- const T=TW[p.eqw.n],K=T[1],rd=Math.round;let d=dmgOf(p)*T[2]*(CL[p.cls].wm||1);p.cd=T[3]*(CL[p.cls].cdm||1);L.fx.push(['a',p.id]);
+ const T=TW[p.eqw.n],K=T[1],rd=Math.round;let d=dmgOf(p)*T[2]*(CL[p.cls].wm||1);p.cd=T[3]*(CL[p.cls].cdm||1)*(p.core==='res'?1.1:1);L.fx.push(['a',p.id]);
  if(Math.random()*100<p.S.cr)d*=2;
  if(K==='arc'||K==='hammer'){const rg=K==='arc'?70:69,an=K==='arc'?1.1:1.4;L.fx.push(['s',rd(p.x),rd(p.y),+a.toFixed(2),rg]);
   for(const e of L.en){const dx=e.x-p.x,dy=e.y-p.y;if(Math.hypot(dx,dy)<rg+e.r){let da=Math.abs(Math.atan2(dy,dx)-a);if(da>Math.PI)da=2*Math.PI-da;if(da<an){hitE(L,e,d,p);if(!e.dead)shove(L,e,p.x,p.y,K==='hammer'?16:9)}}}return}
@@ -646,14 +730,14 @@ function blast(L,p,a,cx,cy,R,d,o={}){
   if(o.stun)stunE(e,o.stun);
   if(o.kb)shove(L,e,cx,cy,o.kb)}}
 function zone(L,p,k,x,y,r,life,col,extra){(L.zn=L.zn||[]).push(Object.assign({k,x,y,r,life,max:life,own:p.id,col,tk:0,st:new Map()},extra))}
-function shatter(L,u){const o=L.players.get(u.own);if(o){blast(L,o,{col:'#7dd3fc'},u.x,u.y,96,u.d*1.2,{slow:3,stun:.5});fxT(L,u.x,u.y-16,'SHATTER','#bae6fd')}}
+function shatter(L,u){const o=L.players.get(u.own);if(o){blast(L,o,{col:'#7dd3fc'},u.x,u.y,96,u.d*1.2*(u.sm||1),{slow:3,stun:.5});fxT(L,u.x,u.y-16,'SHATTER','#bae6fd')}}
 function zoneTick(L){
  if(!L.zn||!L.zn.length)return;
  for(const z of L.zn){z.life-=DT;z.tk-=DT;const o=L.players.get(z.own);if(!o){z.life=0;continue}
   const go=z.tk<=0;if(go)z.tk=.5;
   const inZ=L.en.filter(e=>!e.dead&&Math.hypot(e.x-z.x,e.y-z.y)<z.r+e.r);
   if(z.k==='steam'||z.k==='ember'||z.k==='rad'){if(go)for(const e of inZ){hitE(L,e,z.d,o);if(e.dead)continue;if(z.k==='steam'||z.k==='rad')e.sl=Math.max(e.sl||0,z.k==='rad'?.5:.7);else{e.bu=Math.max(e.bu||0,2);e.bd=z.bd;e.bo=o}}}
-  else if(z.k==='frost'){for(const e of inZ){e.sl=Math.max(e.sl||0,1.2);const t=(z.st.get(e.id)||0)+DT;z.st.set(e.id,t);if(t>=1.5&&t<900){z.st.set(e.id,999);stunE(e,1.4);fxT(L,e.x,e.y-e.r-8,'FROZEN','#bae6fd')}}
+  else if(z.k==='frost'){for(const e of inZ){e.sl=Math.max(e.sl||0,1.2);const t=(z.st.get(e.id)||0)+DT;z.st.set(e.id,t);if(t>=(z.fz||1.5)&&t<900){z.st.set(e.id,999);stunE(e,1.4);fxT(L,e.x,e.y-e.r-8,'FROZEN','#bae6fd')}}
    if(go)for(const e of inZ)hitE(L,e,z.d,o)}
   else if(z.k==='vortex'){for(const e of inZ){const dx=z.x-e.x,dy=z.y-e.y,dist=Math.hypot(dx,dy);if(dist>25){const k=e.ty==='b'?.25:e.ty==='m'?.6:1,s=Math.min(dist,220*k*DT)/dist;mv(L,e,dx*s,dy*s,e.r*.8)}e.sl=Math.max(e.sl||0,.6)}
    if(go)for(const e of inZ)hitE(L,e,z.d,o);
@@ -673,9 +757,18 @@ function lineHit(L,p,a,d,ang){
  hits.forEach(([t,e],i)=>{hitE(L,e,d*(1+(a.ramp||0)*i),p);if(e.dead)return;if(a.stun)stunE(e,a.stun);if(a.kb)shove(L,e,p.x,p.y,a.kb)});
  if(a.ramp&&hits.length>=3){p.qcd=Math.max(0,p.qcd-2);fxT(L,p.x,p.y-26,'OVERPENETRATION','#e2e8f0')}
  if(a.charge){fxT(L,p.x,p.y-26,'RAIL LANCE','#f8fafc');L.fx.push(['q'])}}
-function cast(L,p,k){
+// Envoltorio: cast0 hace la habilidad; aca se aplican los efectos "por enemigo golpeado" de las mutaciones y el Nucleo Resonance
+function cast(L,p,k){const c=k+'cd',h0=p.hc|0,was=p[c];cast0(L,p,k);
+ if(was>0||!(p[c]>0))return; // no se lanzo (cooldown, EU o aturdido)
+ if(p.core==='res'){p.rs=Math.min(3,(p.rsT>0?p.rs:0)+1);p.rsT=6}
+ const a=aOf(p,k),n=Math.min(5,(p.hc|0)-h0);if(n<=0)return;
+ if(a.lch)p.hp=Math.min(p.mhp,p.hp+p.mhp*a.lch*n);
+ if(a.eur)p.eu=Math.min(p.S.meu,p.eu+a.eur*n);
+ if(a.cdq){const o=k==='q'?'rcd':'qcd';p[o]=Math.max(0,p[o]-a.cdq*n)}
+ if(a.shd){p.sh=(p.sh||0)+a.shd*n;p.shT=Math.max(p.shT||0,5)}}
+function cast0(L,p,k){
  const a=aOf(p,k),lv=p[k+'l'],f=1+(lv-1)*.25,c=k+'cd';
- if(p.stn>0||p[c]>0||p.eu<a.eu)return;p.eu-=a.eu;p[c]=a.cd*(1-p.S.cdr);
+ const ec=Math.round(a.eu*(p.core==='cap'?.7:1));if(p.stn>0||p[c]>0||p.eu<ec)return;p.eu-=ec;p[c]=a.cd*(1-p.S.cdr)*(p.core==='cap'?1.15:1);
  const d=dmgOf(p)*(a.m||0)*f,R=(a.r||0)*(1+(lv-1)*.08),ang=p.in.a||0,ca=Math.cos(ang),sa=Math.sin(ang),rd=Math.round,ox=p.x,oy=p.y;
  if(a.blink){let s=a.blink;while(s>0&&blk(L,p.x+ca*s,p.y+sa*s,13))s-=20;if(s>0){p.x+=ca*s;p.y+=sa*s}}
  const cx=p.x,cy=p.y;
@@ -692,22 +785,22 @@ function cast(L,p,k){
   while(left--){let t=null,bd=cur===p?280:190;for(const e of L.en)if(!e.dead&&!hit.has(e.id)){const dd=Math.hypot(e.x-cur.x,e.y-cur.y);if(dd<bd){bd=dd;t=e}}
    if(!t)break;hit.add(t.id);L.fx.push(['c',rd(cur.x),rd(cur.y),rd(t.x),rd(t.y)]);hitE(L,t,d,p);if(!t.dead&&a.stun)stunE(t,a.stun);cur=t}
   if(cur!==p){L.fx.push(['r',rd(cur.x),rd(cur.y),38,'#bae6fd']);fxT(L,cur.x,cur.y-24,'ZAP','#bae6fd')}}
- if(a.turret){const mine=L.tu.filter(u=>u.own===p.id);if(mine.length>=(a.maxT||2)){const old=mine[0];L.tu.splice(L.tu.indexOf(old),1);shatter(L,old)}L.tu.push({x:p.x,y:p.y,own:p.id,life:14*(a.tl||1),cd:0,d})}
+ if(a.turret){const mine=L.tu.filter(u=>u.own===p.id);if(mine.length>=(a.maxT||2)){const old=mine[0];L.tu.splice(L.tu.indexOf(old),1);shatter(L,old)}L.tu.push({x:p.x,y:p.y,own:p.id,life:14*(a.tl||1),cd:0,d,sm:a.sm||1})}
  // ---- extras con personalidad por clase ----
  if(a.x==='steam'){zone(L,p,'steam',cx,cy,76,3*(a.zl||1),'#cbd5e1',{d:d*.15});fxT(L,cx,cy-30,'PSSSHT!','#e2e8f0')}
  else if(a.x==='vent'){fxT(L,p.x,p.y-34,'PRESSURE RISING','#f59e0b');
-  later(L,5,()=>{if(!(live(L,p)&&p.alive))return;const bonus=p.sh*1.2;p.sh*=.5;blast(L,p,{col:'#f59e0b'},p.x,p.y,R*.85,dmgOf(p)*2.5*f+bonus,{stun:1.1,kb:150});fxT(L,p.x,p.y-34,'OVERPRESSURE!','#fbbf24');L.fx.push(['q'])})}
- else if(a.x==='frost'){zone(L,p,'frost',cx,cy,R,5*(a.zl||1),'#7dd3fc',{d:d*.15});fxT(L,cx,cy-30,'ABSOLUTE ZERO','#bae6fd')}
+  later(L,a.vt||5,()=>{if(!(live(L,p)&&p.alive))return;const bonus=p.sh*1.2;p.sh*=.5;blast(L,p,{col:'#f59e0b'},p.x,p.y,R*.85,dmgOf(p)*2.5*f+bonus,{stun:1.1,kb:150});fxT(L,p.x,p.y-34,'OVERPRESSURE!','#fbbf24');L.fx.push(['q'])})}
+ else if(a.x==='frost'){zone(L,p,'frost',cx,cy,R,5*(a.zl||1),'#7dd3fc',{d:d*.15,fz:a.fz||1.5});fxT(L,cx,cy-30,'ABSOLUTE ZERO','#bae6fd')}
  else if(a.x==='nanite'){zone(L,p,'nano',cx,cy,R,4*(a.zl||1),'#4ade80',{h:.04*f*(a.heal/.28)});fxT(L,cx,cy-30,'NANITES','#86efac')}
  else if(a.x==='defib'){for(const q of L.players.values())if(!q.alive&&near(q,p,R+1)){q.alive=true;q.hp=q.mhp*.4;q.eu=q.S.meu*.5;sync(q);fxT(L,q.x,q.y-24,'CLEAR!','#facc15');L.fx.push(['r',rd(q.x),rd(q.y),60,'#facc15']);break}}
  else if(a.x==='ember'){zone(L,p,'ember',cx,cy,88,4*(a.zl||1),'#f97316',{d:d*.1,bd:dmgOf(p)*.3*f});fxT(L,cx,cy-30,'EMBERS','#fdba74')}
  else if(a.x==='charge'||a.x==='rad'){let sd_=a.dist||0;while(sd_>0&&blk(L,p.x+ca*sd_,p.y+sa*sd_,10))sd_-=20;const X=p.x+ca*sd_,Y=p.y+sa*sd_;
-  if(a.x==='charge'){L.fx.push(['w',rd(X),rd(Y),rd(R),1]);fxT(L,X,Y-20,'ARMED','#fdba74');
-   later(L,1,()=>{if(L.state==='active'&&L.players.has(p.id)){blast(L,p,a,X,Y,R,d,{stun:a.stun,kb:a.kb,slow:a.slow,f});L.fx.push(['q'])}})}
+  if(a.x==='charge'){L.fx.push(['w',rd(X),rd(Y),rd(R),a.fu||1]);fxT(L,X,Y-20,'ARMED','#fdba74');
+   later(L,a.fu||1,()=>{if(L.state==='active'&&L.players.has(p.id)){blast(L,p,a,X,Y,R,d,{stun:a.stun,kb:a.kb,slow:a.slow,f});L.fx.push(['q'])}})}
   else{if(a.dist>0)blast(L,p,a,X,Y,R,d,{slow:a.slow,f});zone(L,p,'rad',X,Y,R,(a.zt||5)*(a.zl||1),a.col,{d:d*.25});fxT(L,X,Y-30,a.n.toUpperCase(),'#d9f99d')}}
  else if(a.x==='carpet'){const nb=a.n5||5;fxT(L,p.x,p.y-30,'CARPET BOMB','#fde68a');
   for(let i=0;i<nb;i++){const X=ox+ca*(90+i*80),Y=oy+sa*(90+i*80);
-   later(L,.12*i,()=>{if(!(L.state==='active'&&L.players.has(p.id)))return;if(blk(L,X,Y,8))return;blast(L,p,a,X,Y,R,d,{stun:a.stun,kb:a.kb,f});if(i===nb-1)L.fx.push(['q'])})}}
+   later(L,.12*i,()=>{if(!(L.state==='active'&&L.players.has(p.id)))return;if(blk(L,X,Y,8))return;blast(L,p,a,X,Y,R,d,{stun:a.stun,kb:a.kb,burn:a.burn,slow:a.slow,f});if(i===nb-1)L.fx.push(['q'])})}}
  else if(a.x==='runaway'){p.pyT=6+(a.pyt||0);fxT(L,p.x,p.y-34,'RUNAWAY!','#fca5a5')}
  else if(a.x==='echo'){L.fx.push(['r',rd(ox),rd(oy),28,'#c084fc']);fxT(L,ox,oy-22,'ECHO','#d8b4fe');
   later(L,.6,()=>{if(L.state==='active'&&L.players.has(p.id)){blast(L,p,{col:'#c084fc'},ox,oy,76,d*.7,{stun:.5});L.fx.push(['q'])}})}
@@ -720,18 +813,24 @@ function cast(L,p,k){
 }
 // Habilidad Q/R del jugador con las mejoras del arbol aplicadas (copia: nunca toca CL)
 function aOf(p,k){const b=CL[p.cls][k];let a=null;
- (p.pk||[]).forEach((c,i)=>{const o=CL[p.cls].tree[i]&&CL[p.cls].tree[i][c];if(!o)return;
-  for(const f of o.fx)if(f[0]===k){a=a||Object.assign({},b);const cur=a[f[1]]??((f[1]==='zl'||f[1]==='tl')?1:0);a[f[1]]=f[2]==='+'?cur+f[3]:cur*f[3]}});
+ const opts=[]; // primero las mejoras del arbol y despues las mutaciones
+ (p.pk||[]).forEach((c,i)=>{const o=CL[p.cls].tree[i]&&CL[p.cls].tree[i][c];if(o)opts.push(o)});
+ (p.mu||[]).forEach((c,i)=>{const o=CL[p.cls].mut&&CL[p.cls].mut[i]&&CL[p.cls].mut[i][c];if(o)opts.push(o)});
+ for(const o of opts)for(const f of o.fx)if(f[0]===k){a=a||Object.assign({},b);const cur=a[f[1]]??((f[1]==='zl'||f[1]==='tl')?1:0);a[f[1]]=f[2]==='+'?cur+f[3]:cur*f[3]}
  if(a){a.eu=Math.round(a.eu);a.cd=Math.round(a.cd*10)/10}
  return a||b}
 // elegir la opcion c (0 o 1) del siguiente escalon: 1 escalon cada PK_LV niveles, maximo PK_N
 function pickSkill(p,c){c=c|0;if(c!==0&&c!==1)return;const n=(p.pk||[]).length;if(n>=PK_N||p.lvl<(n+1)*PK_LV)return;p.pk.push(c);refresh(p);sync(p)}
+// Nucleo (nivel 3, 1 de 6) y mutaciones (Q nivel 12, R nivel 20, 1 de 2). Cada una se elige una sola vez hasta hacer respec.
+function pickCore(p,id){if(p.core||p.lvl<CORE_LV||!CORES.some(c=>c[0]===id))return;p.core=id;refresh(p);sync(p)}
+function pickMut(p,i,c){c=c|0;if(c!==0&&c!==1)return;if(!p.mu)p.mu=[null,null];if(p.mu[i]!=null||p.lvl<MUT_LV[i])return;p.mu[i]=c;refresh(p);sync(p)}
+const picksOf=p=>(p.pk||[]).length+(p.mu||[]).filter(x=>x!=null).length+(p.core?1:0);
 // Respec: borra las elecciones del arbol. Cuesta scrap (RESPEC_COST por eleccion hecha) y solo se puede en la Forge, el Vendor o entre waves
-const RESPEC_COST=400,respecCost=p=>RESPEC_COST*(p.pk||[]).length;
-function respec(L,p){const n=(p.pk||[]).length,T=x=>send(p,{t:'toast',text:x});if(!n)return;
+const RESPEC_COST=400,respecCost=p=>RESPEC_COST*picksOf(p);
+function respec(L,p){const n=picksOf(p),T=x=>send(p,{t:'toast',text:x});if(!n)return;
  if(!(near(p,L.forge,110)||near(p,L.vend,110)||(L.mode==='waves'&&L.wv&&L.wv.st==='break')))return T('Respec at the Forge, the Vendor or during a wave break.');
  const c=respecCost(p);if(p.scrap<c)return T(`Need ${c} scrap.`);
- p.scrap-=c;p.pk=[];refresh(p);sync(p);T('Skill choices reset. Pick again.')}
+ p.scrap-=c;p.pk=[];p.mu=[null,null];p.core=null;p.rs=0;p.rsT=0;refresh(p);sync(p);T('Skill, mutation and core choices reset. Pick again.')}
 function use(L,p){const g=L.portal;if(g.on&&near(p,g,80)){L.floor++;genFloor(L)}}
 function spend(p,v){if(p.sp>0&&p.nr[v]!==undefined&&p.nr[v]<10){p.nr[v]++;p.sp--;refresh(p);sync(p)}}
 const SL={w:'eqw',a:'eqa',m:'eqm'};
@@ -817,7 +916,7 @@ function tick(L){
  L.t++;const ps=[...L.players.values()];
  for(const p of ps){if(!p.alive)continue;const i=p.in,c=CL[p.cls];
   const mx=(i.r?1:0)-(i.l?1:0),my=(i.d?1:0)-(i.u?1:0),m=Math.hypot(mx,my);
-  if(p.rt>0)p.rt-=DT;if(p.slw>0)p.slw-=DT;if(p.stn>0)p.stn-=DT;if(p.stnI>0)p.stnI-=DT;if(m&&!(p.rt>0)&&!(p.stn>0)){const s=(p.slw>0?.5:1)*(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*(L.mf?(L.mf.heavy?.85:1)*(L.mf.turbo?1.25:1):1)*DT/m;mv(L,p,mx*s,my*s,13)}
+  p.mvg=m>0;if(p.rsT>0)p.rsT-=DT;if(p.rt>0)p.rt-=DT;if(p.slw>0)p.slw-=DT;if(p.stn>0)p.stn-=DT;if(p.stnI>0)p.stnI-=DT;if(m&&!(p.rt>0)&&!(p.stn>0)){const s=(p.slw>0?.5:1)*(c.spd+p.S.mv)*p.S.sp*(p.ov>0?1.25:1)*(p.cb>0?COSMIC_SPD:1)*(p.core==='lst'&&p.hp<p.mhp*.4?1.2:1)*(L.mf?(L.mf.heavy?.85:1)*(L.mf.turbo?1.25:1):1)*DT/m;mv(L,p,mx*s,my*s,13)}
   const CD=L.mf?(L.mf.over?.7:1)*(L.mf.turbo?1.25:1):1;p.cd-=DT*(L.mf&&L.mf.turbo?1.25:1);p.qcd-=DT*CD;p.rcd-=DT*CD;p.ov-=DT;if(p.cb>0)p.cb-=DT;if(p.fr>0){p.fr-=DT;p.qcd-=DT}if(p.pyT>0)p.pyT-=DT;p.eu=Math.min(p.S.meu,p.eu+(8+p.S.eu)*DT*(L.mf?(L.mf.brown?.5:1)*(L.mf.charge?2:1):1));if(p.sh>0){p.shT-=DT;if(p.shT<=0)p.sh=0}
   p.hp=Math.min(p.mhp,p.hp+(.4+p.S.df*.02+p.S.rg)*DT*(L.mf&&L.mf.noreg?0:1));
   if(i.f&&p.cd<=0&&!(p.stn>0))fire(L,p,c,i.a||0)}
